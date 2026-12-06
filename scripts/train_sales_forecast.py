@@ -24,6 +24,7 @@ Códigos de salida: 0 correcto; 1 datos que incumplen el BRIEFING o el dataset n
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -557,8 +558,10 @@ def run(data_path: Path, out: Path) -> dict:
         }
     ).round(2)
     out.mkdir(parents=True, exist_ok=True)
-    predictions.to_csv(out / "predictions.csv", index=False, lineterminator="\n")
-    cv_table.drop(columns="params").round(2).to_csv(out / "cv_results.csv", index=False, lineterminator="\n")
+    # Finales de línea de la plataforma (como metrics.json y como el checkout de git con core.autocrlf): volver a
+    # ejecutar el script no deja ficheros «modificados» en `git status` si el contenido no cambia.
+    predictions.to_csv(out / "predictions.csv", index=False, lineterminator=os.linesep)
+    cv_table.drop(columns="params").round(2).to_csv(out / "cv_results.csv", index=False, lineterminator=os.linesep)
 
     hash_after = dataset.content_sha256(data_path)
     if hash_after != hash_before:
