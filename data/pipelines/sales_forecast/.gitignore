@@ -1,0 +1,2 @@
+# Entorno virtual de uv (uv sync / uv run --project data/pipelines/sales_forecast)
+.venv/
