@@ -14,6 +14,7 @@
   `data/eval/evaluation_report.md`. Diagnóstico: **bien ajustado**, con un sesgo que cambia de signo con el ritmo de
   crecimiento de cada año (correlación −0,98); acción correctiva propuesta (no aplicada): nivel ajustado por el
   crecimiento reciente, a confirmar con un experimento con criterio fijado. Staging como piloto a un mes, no producción.
+  **PR #36** abierta hacia `main` (2026-12-06) con capturas en `docs/screenshots/regression-model-evaluation/`.
 - **Predicción de ventas con un modelo de regresión** (práctica sin número de hito; BRIEFING
   [`CONTEXT-sales-forecasting.es.md`](../CONTEXT-sales-forecasting.es.md), copia literal del oficial): Random Forest
   (`random_state=42`) que predice los ingresos mensuales consolidados de `data/raw/trackflow_sales.csv` (CSV oficial,
@@ -1786,7 +1787,10 @@ final. El enunciado pide commits sin `Co-authored-by`.
   15 + 2 omitidos; 8 mutaciones detectadas (rolling sin `shift`, lag del mes actual, barajar, sin control de solape,
   `ddof=0`, curva con los primeros meses, entrenar con todas las filas, RMSE sin raíz); dos ejecuciones con salidas
   idénticas byte a byte; ruff puntual limpio salvo E402 (mismo patrón que el script original).
-- **Pendiente:** PR (el desarrollador la autoriza), ficha de Notion; experimento de §10 del informe si se aprueba.
+- **Entrega:** PR #36 abierta hacia `main` (sin merge; el repositorio no tiene CI). Capturas del desarrollador en
+  `docs/screenshots/regression-model-evaluation/` (script, tests de la evaluación, suite completa e informe en GitHub),
+  embebidas en la PR por SHA.
+- **Pendiente:** fusión (desarrollador), ficha de Notion; experimento de §10 del informe si se aprueba.
 
 ## Trabajo pendiente
 
@@ -1914,6 +1918,6 @@ final. El enunciado pide commits sin `Co-authored-by`.
 18. Predicción de ventas: PR #35 fusionada (`671985e`) y ficha de Notion creada. Pendiente: confirmar «K2 Score» con el
     tech lead y la diferencia de facturación entre `CONTEXT.es.md` (~9 M€/año) y el dataset (16,2 M€ en 2025). Posibles siguientes pasos del informe (§10 del README): reentrenamiento
     mensual, monitorización del PSI del ratio, datos por mercado y piloto frente a la previsión manual.
-19. Evaluación del modelo de regresión (`feature/regression-model-evaluation`): abrir la PR hacia `main` (sin merge) y
-    ficha en «Prácticas — Bootcamp». Propuesta del informe (§10), sin aplicar: experimento del nivel ajustado por el
+19. Evaluación del modelo de regresión: PR #36 abierta (con capturas) y pendiente de fusión; ficha en «Prácticas —
+    Bootcamp». Propuesta del informe (§10), sin aplicar: experimento del nivel ajustado por el
     crecimiento reciente con el criterio de aceptación fijado; piloto a un mes en staging.
