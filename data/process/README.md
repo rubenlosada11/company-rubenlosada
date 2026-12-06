@@ -12,3 +12,7 @@ This folder contains **processed/intermediate data** and/or artifacts produced b
 - [`weekly_performance/`](./weekly_performance/) — reusable, pure transformations (code, not data) of the weekly
   performance report: data quality rules, KPI aggregation and consistency checks. Used by
   [`data/pipelines/pipeline.py`](../pipelines/pipeline.py).
+- [`sales_forecast/`](./sales_forecast/) — pure functions of the sales forecasting model (code, not data): CSV
+  loading and validation, 8/2-year split, causal features, forecasting with an already trained model and metrics. Used
+  by [`scripts/train_sales_forecast.py`](../../scripts/train_sales_forecast.py); see
+  [`data/pipelines/sales_forecast/`](../pipelines/sales_forecast/README.md).

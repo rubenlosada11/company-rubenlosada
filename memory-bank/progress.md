@@ -6,7 +6,20 @@
 
 ## Estado actual (resumen)
 
-- **Rama de trabajo:** `feature/async-tasks-celery` (desde `main` @ `dc694f8`, tras fusionar la PR #33 de DEV-53).
+- **Rama de trabajo:** `feature/sales-forecast-model` (desde `main` @ `42a94ee`, tras fusionar la PR #34 de DEV-55).
+- **Predicción de ventas con un modelo de regresión** (práctica sin número de hito; BRIEFING
+  [`CONTEXT-sales-forecasting.es.md`](../CONTEXT-sales-forecasting.es.md), copia literal del oficial): Random Forest
+  (`random_state=42`) que predice los ingresos mensuales consolidados de `data/raw/trackflow_sales.csv` (CSV oficial,
+  versionado, solo lectura, huella comprobada). Split por años naturales: 2016–2023 entrenamiento, 2024–2025 prueba.
+  Objetivo = `revenue / media de los 12 meses anteriores` (un árbol no extrapola la tendencia); features causales (lags,
+  rodantes, calendario); hiperparámetros con `TimeSeriesSplit` dentro del entrenamiento. Entorno uv propio en
+  [`data/pipelines/sales_forecast/`](../data/pipelines/sales_forecast/README.md) (informe completo), funciones puras en
+  `data/process/sales_forecast/`, script `scripts/train_sales_forecast.py`, resultados versionados en
+  `data/eval/sales_forecast/`, 34 tests en `tests/pipelines/test_sales_forecast.py`. **Resultados de prueba** (a un paso):
+  MAE 39.491 € (MAPE 3,07 %), RMSE 44.517 €, R² 0,932, Gini normalizado 0,898, K² de D'Agostino-Pearson 2,29 (p 0,318),
+  cobertura del intervalo del 80 % 91,7 %; −28 % de MAE frente a la mejor referencia sin modelo; recursivo a 24 meses MAPE
+  3,32 %. «K2 Score» sin definición oficial (pendiente de confirmar). **Verificado** (2026-12-06): ver la entrada del
+  historial.
 - **Colas de mensajes y tareas asíncronas — DEV-55** (práctica sin número de hito): `POST /reporting/pipeline-runs`
   deja de ejecutar el flow de Prefect dentro de la petición y lo **encola** en Redis: 202 `{"task_id"}` en ~5 ms
   (servidor) frente a 3,7–70,6 s antes. Un worker de Celery ([`services/api/app/celery_app.py`](../services/api/app/celery_app.py),
@@ -16,7 +29,7 @@
   `20261116120000_task_dead_letters.sql`, **sin aplicar en Supabase**), idempotente por `task_id`;
   `GET /tasks/dead-letters` (admin). Redis 8.10.3 (`noeviction`, AOF), worker y Flower (autenticación básica) en
   `docker-compose.yml`. Documentación: [`docs/async-tasks.md`](../docs/async-tasks.md). **Verificado** (2026-11-16):
-  ver la entrada del historial.
+  ver la entrada del historial. **PR #34 fusionada** (`42a94ee`, 2026-11-16) y ficha creada en Notion.
 - **Procesos en segundo plano — DEV-53, script nocturno de telemetría** (práctica sin número de hito):
   [`scripts/nightly_export.py`](../scripts/nightly_export.py), proceso **independiente de la API** para el `cron` de las
   02:00 UTC. Fecha objetivo = ayer en UTC o `TARGET_DATE`; exporta `telemetry_events` del día a
@@ -1693,6 +1706,8 @@ crear la PR (y después, tras la fusión, la ficha de Notion).
 Práctica sin número de hito. El desarrollador pidió avanzar por todas las fases con mis recomendaciones (commit, push,
 PR con etiqueta `async-tasks` y ficha de Notion incluidos).
 
+> Cierre (2026-11-16): PR #34 fusionada (`42a94ee`) y ficha creada en Notion («Prácticas — Bootcamp»).
+
 - **Auditoría y diseño:** operación elegida `POST /reporting/pipeline-runs`. Medido en `main` @ `dc694f8` sobre la
   misma base: 70,6 s la primera petición, 3,7–6,4 s después.
 - **Hecho:** `celery`, `redis`, `flower` con `uv add` (lock y `services/requirements.txt` regenerados);
@@ -1713,6 +1728,33 @@ PR con etiqueta `async-tasks` y ficha de Notion incluidos).
 - **Pendiente:** aplicar la migración en Supabase (desarrollador); Redis/worker/Flower en `docker-compose.prod.yml`
   (decisión de infraestructura); capturas de Flower para la PR (las hace el desarrollador).
 
+### 2026-12-06 — Predicción de ventas con un modelo de regresión (rama `feature/sales-forecast-model`)
+
+Práctica sin número de hito. El desarrollador pidió avanzar por todas las fases con mis recomendaciones y detenerme
+antes de abrir la PR (la ficha de Notion va después).
+
+- **Auditoría:** el BRIEFING y el CSV (en Descargas) coinciden byte a byte con los oficiales del syllabus
+  (`4GeeksAcademy/ai-engineering-syllabus`, `content/contexts/sales-forecasting/trackflow/`); el BRIEFING decía que el
+  CSV ya estaba en `data/raw/`, pero no estaba. 120 meses, sin nulos, duplicados ni huecos; `revenue = envíos × ingreso
+  medio` (columnas excluidas por fuga). Patrones del BRIEFING confirmados (alternancia del crecimiento, Nov/Dic +27/+24 %
+  y febrero −11 % frente a los meses normales). El enunciado oficial añade a lo pedido la descomposición con
+  `seasonal_decompose` y un test de causalidad de las features (hechos).
+- **Hecho:** `CONTEXT-sales-forecasting.es.md`, `data/raw/trackflow_sales.csv`, proyecto uv
+  `data/pipelines/sales_forecast/` (pandas 3.1.2, numpy 2.5.5, scikit-learn 1.9.1, scipy 1.18.1, statsmodels 0.15.0,
+  matplotlib 3.11.2; pytest 9.2.0 en `dev`), `data/process/sales_forecast/` (`dataset`, `split`, `features`, `forecast`,
+  `metrics`), `scripts/train_sales_forecast.py`, resultados y 9 figuras en `data/eval/sales_forecast/`, tests y READMEs
+  de `data/pipelines`, `data/process`, `data/eval`, `data/raw` y `scripts` (es + en).
+- **Hallazgos corregidos:** con `--output-dir` fuera del repo, `relative_to(ROOT)` fallaba; una ruta inexistente daba una
+  traza en lugar del código 1; la mutación del orden del Gini sobrevivía (normalizado invariante al signo) → test del
+  Gini sin normalizar; el módulo rompía `pytest tests/pipelines` con el entorno de la API → `importorskip`. Dos cifras
+  del README revisadas contra los datos (variación de la rejilla, error de la identidad).
+- **Verificado (2026-12-06):** 34 tests en el entorno del experimento; `tests/pipelines` con el entorno de la API 15 +
+  1 omitido; `scripts/tests` + `analisis-incidencias` 196; `uv lock --check`; ruff `check` y `format` limpios en los
+  ficheros nuevos; 6 mutaciones (rodantes con el mes actual, lag del mes siguiente, dos de la frontera del split, meses
+  faltantes, orden del Gini) detectadas; dos ejecuciones con salidas idénticas byte a byte; CSV con un céntimo cambiado → código 1 sin escribir
+  nada; huella del CSV igual antes y después.
+- **Pendiente:** PR (el desarrollador la autoriza), ficha de Notion, confirmar qué significa «K2 Score» con el tech lead.
+
 ## Trabajo pendiente
 
 **Manual del desarrollador (no se puede automatizar ni simular)**
@@ -1726,6 +1768,10 @@ PR con etiqueta `async-tasks` y ficha de Notion incluidos).
 - Tras fusionar cada PR, actualizar la rama local: `git checkout main` y `git pull`.
 
 **Decisiones abiertas (requieren confirmación; ver `projectbrief.md`)**
+
+- Predicción de ventas: confirmar qué es «K2 Score» (se reporta el K² de D'Agostino-Pearson de los residuos y el R²
+  aparte). `CONTEXT.es.md` dice ~9 M€ de facturación anual y el dataset del BRIEFING da 16,2 M€ en 2025 (no se ha
+  tocado ningún CONTEXT).
 
 - Hito 5 (inventario, entregado): decidir permisos por rol (operarios / coordinadores).
 - Autenticación (anterior al Hito 5): el aviso «Tu sesión ha caducado» del login falta a veces con un token ya caducado
@@ -1829,3 +1875,9 @@ PR con etiqueta `async-tasks` y ficha de Notion incluidos).
 16. DEV-53 (proceso nocturno): PR #33 fusionada (`dc694f8`) y ficha de Notion creada. Pendiente: instalar el `cron` al desplegar el backend, servidor de Prefect dedicado
     (`PREFECT_API_URL`: evita el servidor temporal huérfano tras un timeout) y alerta por email de ejecuciones
     `failed` o ausentes (`docs/telemetry/nightly-export.md` §13).
+17. DEV-55 (colas de mensajes): PR #34 fusionada (`42a94ee`) y ficha de Notion creada. Pendiente: aplicar la migración
+    `20261116120000_task_dead_letters.sql` en Supabase, capturas de Flower en la PR (desarrollador) y Redis, worker y
+    Flower en `docker-compose.prod.yml` (decisión de infraestructura).
+18. Predicción de ventas (`feature/sales-forecast-model`): abrir la PR hacia `main` (sin merge), ficha en «Prácticas —
+    Bootcamp» de Notion y confirmar «K2 Score». Posibles siguientes pasos del informe (§10 del README): reentrenamiento
+    mensual, monitorización del PSI del ratio, datos por mercado y piloto frente a la previsión manual.

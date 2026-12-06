@@ -36,3 +36,11 @@ UTC `cron` job: it exports the previous UTC day's `telemetry_events` (or `TARGET
 each run in the `job_runs` table (per-date idempotency and an atomic PostgreSQL lock). From the repo root:
 `uv run --project services/api --env-file services/api/.env python scripts/nightly_export.py`. Details in the Spanish
 version and in [`docs/telemetry/nightly-export.md`](../docs/telemetry/nightly-export.md).
+
+## Sales forecasting model
+
+[`train_sales_forecast.py`](./train_sales_forecast.py) trains and evaluates the Random Forest that forecasts TrackFlow's
+monthly revenue (8-year train / 2-year test split, temporal cross-validation inside the training years) and writes
+metrics, predictions and charts to `data/eval/sales_forecast/`. It uses the uv environment in
+[`data/pipelines/sales_forecast/`](../data/pipelines/sales_forecast/README.md). From the repo root:
+`uv run --project data/pipelines/sales_forecast python scripts/train_sales_forecast.py`. Details (in Spanish) in that README.
