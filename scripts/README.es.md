@@ -97,3 +97,18 @@ uv run --project data/pipelines/sales_forecast python scripts/train_sales_foreca
 
 Opciones: `--data <csv>` y `--output-dir <carpeta>`. Código de salida `1` si el CSV no es el original o incumple el
 BRIEFING. Informe completo en el README enlazado.
+
+### Evaluación formal del modelo
+
+[`evaluate_sales_forecast.py`](./evaluate_sales_forecast.py) evalúa ese mismo modelo sin cambiarlo (comprueba que lo
+reconstruye idéntico): validación cruzada temporal con 5 pliegues anuales dentro de 2016–2023 y ventana expansiva, MAE
+y RMSE de entrenamiento y validación con media ± desviación estándar, curva de aprendizaje temporal
+(`data/eval/learning_curve.png`) y los resultados del informe [`data/eval/evaluation_report.md`](../data/eval/evaluation_report.md).
+No lee los años de prueba (2024–2025). Mismo entorno:
+
+```powershell
+uv run --project data/pipelines/sales_forecast python scripts/evaluate_sales_forecast.py
+```
+
+Opciones: `--data <csv>` y `--output-dir <carpeta base>` (por defecto `data/eval`). Código de salida `1` si el CSV no es
+el original o si el modelo reconstruido no coincide con el del proyecto anterior.

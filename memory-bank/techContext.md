@@ -19,10 +19,10 @@ JS es autónomo, con su propio `package.json` y `package-lock.json`, y se opera 
 | `packages/shared/` | `@repo/shared-types`: tipos de dominio (`Carrier`, `Shipment`, `ReturnRequest`, `Client`) y utilidades TS puras. `dist/` está versionado. |
 | `packages/analisis-incidencias/` | Paquete Python (solo biblioteca estándar, `uv_build`, `src/`): carga, validación, métricas y exportación del CSV de incidencias de CX. Lo usan `scripts/analyze.py` y `services/api`. Contexto: `CONTEXT-incidencias.es.md`. Incluye `gestor.py`: valores, validación, transiciones y mapeos del gestor de incidencias (`CONTEXT-gestor-incidencias.es.md`), que usan la API y `scripts/seed_incidents.py`. |
 | `services/api/` | **FastAPI + Pydantic + TinyDB**, Python gestionado con **uv** (`pyproject.toml` + `uv.lock` propios), tests con `pytest`. Directorio de proveedores (`/suppliers`, contexto `CONTEXT-directorio.md`), analizador de incidencias (`/api/incidents`, contexto `CONTEXT-incidencias.es.md`), gestor de incidencias (también en `/api/incidents`; `docs/gestor-incidencias.md`) y autenticación JWT (`/auth`, `/users`, `/profiles`; `docs/autenticacion.md`), con recuperación y cambio de contraseña y emails por Resend (AUTH-03), e inventario del Hito 5 (`/inventory`, **SQLModel** sobre SQLite local; `docs/inventario.md`). |
-| `scripts/` | `analyze.py`: CLI del analizador de incidencias (+ `incidents-trackflow.csv` de prueba y `tests/`). `seed_incidents.py`: carga ese CSV en el gestor de incidencias (necesita el entorno de la API). `nightly_export.py`: proceso nocturno de telemetría (DEV-53; entorno de la API, registro en `job_runs`). `train_sales_forecast.py`: entrenamiento y evaluación del modelo de predicción de ventas (entorno de `data/pipelines/sales_forecast`). |
+| `scripts/` | `analyze.py`: CLI del analizador de incidencias (+ `incidents-trackflow.csv` de prueba y `tests/`). `seed_incidents.py`: carga ese CSV en el gestor de incidencias (necesita el entorno de la API). `nightly_export.py`: proceso nocturno de telemetría (DEV-53; entorno de la API, registro en `job_runs`). `train_sales_forecast.py`: entrenamiento y evaluación del modelo de predicción de ventas (entorno de `data/pipelines/sales_forecast`). `evaluate_sales_forecast.py`: evaluación formal de ese modelo (validación cruzada temporal y curva de aprendizaje; mismo entorno). |
 | `agents/`, `skills/`, `mcps/`, `workflows/`, `infra/`, `internal/`, `shared/` | Solo README/plantillas (`agents/_template`, `skills/_template`). |
-| `data/` | Pipelines de datos con Prefect 3: `data/pipelines/pipeline.py` (punto de entrada) y `weekly_performance/`; transformaciones puras en `data/process/`; `data/raw/` y `data/eval/` con salidas de ejecución ignoradas en git (incluidos los `telemetry_YYYY-MM-DD.csv` del proceso nocturno). Modelo de predicción de ventas: proyecto uv propio en `data/pipelines/sales_forecast/` (sin Prefect), funciones puras en `data/process/sales_forecast/`, dataset versionado `data/raw/trackflow_sales.csv` y resultados versionados en `data/eval/sales_forecast/`. |
-| `tests/` | Tests transversales de la raíz: `tests/pipelines/test_pipeline.py` (unitarios de las tasks de KPI del Hito 6; entorno de `services/api`) y `tests/pipelines/test_sales_forecast.py` (modelo de predicción de ventas; entorno de `data/pipelines/sales_forecast`, se omite con el de la API). Sin `__init__.py`. |
+| `data/` | Pipelines de datos con Prefect 3: `data/pipelines/pipeline.py` (punto de entrada) y `weekly_performance/`; transformaciones puras en `data/process/`; `data/raw/` y `data/eval/` con salidas de ejecución ignoradas en git (incluidos los `telemetry_YYYY-MM-DD.csv` del proceso nocturno). Modelo de predicción de ventas: proyecto uv propio en `data/pipelines/sales_forecast/` (sin Prefect), funciones puras en `data/process/sales_forecast/` (incluidas `cross_validation` y `evaluation`), dataset versionado `data/raw/trackflow_sales.csv` y resultados versionados en `data/eval/sales_forecast/` (y `data/eval/evaluation_report.md`, `data/eval/learning_curve.png`, `data/eval/sales_forecast/evaluation/` de la evaluación formal). |
+| `tests/` | Tests transversales de la raíz: `tests/pipelines/test_pipeline.py` (unitarios de las tasks de KPI del Hito 6; entorno de `services/api`) `tests/pipelines/test_sales_forecast.py` y `tests/pipelines/test_sales_forecast_evaluation.py` (modelo de predicción de ventas y su evaluación; entorno de `data/pipelines/sales_forecast`, se omiten con el de la API). Sin `__init__.py`. |
 | `docs/` | `hitos.md` (registro de hitos), `ARCHITECTURE_PROPOSAL.md` (propuesta de backend; no es un hito) + READMEs. |
 | `memory-bank/`, `AGENTS.md`, `.agents/` | Infraestructura para agentes (Hito 4). |
 
@@ -179,6 +179,8 @@ Modelo de predicción de ventas (**desde la raíz**; entorno uv propio, `data/pi
 | Instalar el entorno (crea su `.venv`) | `uv sync --project data/pipelines/sales_forecast --locked` |
 | Entrenar, evaluar y regenerar `data/eval/sales_forecast/` (~45 s, determinista) | `uv run --project data/pipelines/sales_forecast python scripts/train_sales_forecast.py` |
 | Tests | `uv run --project data/pipelines/sales_forecast python -m pytest tests/pipelines/test_sales_forecast.py -v` |
+| Evaluación formal: validación cruzada temporal, curva de aprendizaje y resultados de `data/eval/evaluation_report.md` (~20 s, determinista) | `uv run --project data/pipelines/sales_forecast python scripts/evaluate_sales_forecast.py` |
+| Tests de la evaluación | `uv run --project data/pipelines/sales_forecast python -m pytest tests/pipelines/test_sales_forecast_evaluation.py -v` |
 | Comprobar el lock | `uv lock --project data/pipelines/sales_forecast --check` |
 
 Analizador de incidencias (Python ≥ 3.11 del sistema, sin instalar nada):
@@ -677,6 +679,23 @@ Práctica sin hito, rama `feature/sales-forecast-model` (2026-12-06). Informe en
 | Resultados y figuras versionados (`data/eval/sales_forecast/`), PNG sin metadatos de versión | Son el entregable; deterministas byte a byte |
 | Tests omitidos (`importorskip`) con el entorno de la API | `pytest tests/pipelines` con ese entorno no se rompe |
 | Commits `Predicción de ventas — …`, sin `docs/hitos.md` | Práctica sin hito |
+
+## Decisiones técnicas de la evaluación del modelo de regresión
+
+Práctica sin hito, rama `feature/regression-model-evaluation` (2026-12-06). Informe en `data/eval/evaluation_report.md`.
+
+| Decisión | Motivo |
+| --- | --- |
+| Se evalúa el modelo original sin cambios: hiperparámetros leídos de `data/eval/sales_forecast/metrics.json`, `SEED` y `N_ESTIMATORS` importados de `scripts/train_sales_forecast.py`; el script comprueba que lo reconstruye idéntico (MAE dentro de muestra e importancias) | El ticket prohíbe reconstruirlo o cambiar su arquitectura; una sola fuente de la configuración |
+| Solo se cargan 2016–2023; los años de prueba no intervienen | La prueba no puede elegir ni ajustar nada |
+| `TimeSeriesSplit(5, test_size=12, gap=0)`, ventana expansiva, envuelto en `cross_validation.temporal_folds` con `check_folds` | Pliegues anuales = un ciclo estacional cada uno; horizonte de un mes sin etiquetas solapadas; 81 filas no dan para 6 pliegues |
+| `cross_validation` es el único módulo de `data/process/sales_forecast` que importa scikit-learn; `evaluation` recibe `make_model` | Mantener funciones puras y probar con un bosque pequeño |
+| Desviación estándar muestral (`ddof=1`) | Los pliegues son una muestra de periodos; el `cv_results.csv` anterior usaba `ddof=0` |
+| Curva de aprendizaje manual: N meses inmediatamente anteriores a cada año de validación, 12–66 en pasos de 6 | `learning_curve` de scikit-learn toma los primeros N y aleja la validación |
+| Comprobaciones de fuga en cada ejecución: features de cada fila recalculadas con su mes desconocido y las de entrenamiento con la serie cortada al final del pliegue | Detectan un `rolling` sin `shift` aunque se use de forma coherente |
+| MAE como métrica principal; RMSE y su cociente como alarma | Error en euros por mes para Finanzas; el BRIEFING no define un coste asimétrico |
+| Resultados versionados (`data/eval/learning_curve.png`, `data/eval/sales_forecast/evaluation/`) | Entregable pequeño y determinista byte a byte |
+| Commits `Evaluación del modelo de regresión — …`, sin `Co-authored-by` (lo pide el enunciado), sin `docs/hitos.md` | Práctica sin hito |
 
 ## Restricciones y cosas que el agente NO debe cambiar unilateralmente
 

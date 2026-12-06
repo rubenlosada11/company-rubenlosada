@@ -44,3 +44,9 @@ monthly revenue (8-year train / 2-year test split, temporal cross-validation ins
 metrics, predictions and charts to `data/eval/sales_forecast/`. It uses the uv environment in
 [`data/pipelines/sales_forecast/`](../data/pipelines/sales_forecast/README.md). From the repo root:
 `uv run --project data/pipelines/sales_forecast python scripts/train_sales_forecast.py`. Details (in Spanish) in that README.
+
+[`evaluate_sales_forecast.py`](./evaluate_sales_forecast.py) evaluates that same model without changing it: temporal
+cross-validation (5 yearly folds inside 2016–2023, expanding window), MAE and RMSE for training and validation, a temporal
+learning curve (`data/eval/learning_curve.png`) and the results behind the report
+[`data/eval/evaluation_report.md`](../data/eval/evaluation_report.md) (in Spanish). Same environment:
+`uv run --project data/pipelines/sales_forecast python scripts/evaluate_sales_forecast.py`.

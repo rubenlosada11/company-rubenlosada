@@ -21,3 +21,7 @@ Esta carpeta está orientada a **evaluación y validación**: datasets de evalua
   variabilidad, errores por mes e importancia de las features). **Sí se versionan:** son el entregable del experimento,
   pequeños y deterministas (una nueva ejecución produce los mismos bytes). Informe:
   [`data/pipelines/sales_forecast/README.md`](../pipelines/sales_forecast/README.md).
+- `evaluation_report.md`, `learning_curve.png` y `sales_forecast/evaluation/` — evaluación formal de ese modelo
+  (`scripts/evaluate_sales_forecast.py`): validación cruzada temporal sobre los 8 años de entrenamiento (5 pliegues
+  anuales), MAE y RMSE de entrenamiento y validación, curva de aprendizaje y diagnóstico. También se versionan y son
+  deterministas. Informe: [`evaluation_report.md`](./evaluation_report.md).

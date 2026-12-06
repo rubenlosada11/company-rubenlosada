@@ -60,6 +60,7 @@ dataset del BRIEFING, que es su fuente de verdad.
 | [`scripts/train_sales_forecast.py`](../../../scripts/train_sales_forecast.py) | Script del BRIEFING: EDA, ajuste, entrenamiento, evaluación, figuras e informe |
 | [`data/eval/sales_forecast/`](../../eval/sales_forecast/) | Resultados versionados: `metrics.json`, `predictions.csv`, `cv_results.csv`, `figures/*.png` |
 | [`tests/pipelines/test_sales_forecast.py`](../../../tests/pipelines/test_sales_forecast.py) | 34 tests: split 8/2, fuga, causalidad, integridad del CSV, métricas, predicción |
+| [`scripts/evaluate_sales_forecast.py`](../../../scripts/evaluate_sales_forecast.py) · `data/process/sales_forecast/cross_validation.py` · `evaluation.py` | **Evaluación formal** del mismo modelo (proyecto posterior): validación cruzada temporal de 5 pliegues anuales, MAE/RMSE de entrenamiento y validación, curva de aprendizaje y diagnóstico. Informe: [`data/eval/evaluation_report.md`](../../eval/evaluation_report.md); tests: [`tests/pipelines/test_sales_forecast_evaluation.py`](../../../tests/pipelines/test_sales_forecast_evaluation.py) |
 
 **Por qué un proyecto uv aquí y no en la raíz:** `uv init` en la raíz crearía un proyecto Python raíz (un «workspace raíz»,
 que `AGENTS.md` reserva para confirmación), y añadir scikit-learn y matplotlib a `services/api` engordaría la imagen
@@ -137,7 +138,8 @@ resto fijo). Tabla completa: `cv_results.csv`. El modelo final se entrena con lo
 
 **Sobreajuste:** MAE dentro de muestra 27.339 € (2,75 %), validación 35.196 €, prueba 39.491 €. La diferencia es moderada
 y la profundidad 3 limita la memorización. Que el error de prueba sea algo mayor que el de validación es lo esperable:
-el último año de prueba está a 24 meses del entrenamiento.
+el último año de prueba está a 24 meses del entrenamiento. El diagnóstico formal (validación cruzada de 5 pliegues,
+curva de aprendizaje, estabilidad y acción correctiva) está en [`data/eval/evaluation_report.md`](../../eval/evaluation_report.md).
 
 ## 7. Métricas sobre la prueba (2024–2025, 24 meses)
 

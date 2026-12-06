@@ -46,9 +46,14 @@ Cada subcarpeta o archivo dentro de `data/pipelines/` debe representar **un pipe
   predicciones y figuras). Sin base de datos ni Prefect.
 - **Código:** funciones puras en [`../process/sales_forecast/`](../process/sales_forecast/); script
   [`scripts/train_sales_forecast.py`](../../scripts/train_sales_forecast.py).
+- **Evaluación formal** (validación cruzada temporal, curva de aprendizaje y diagnóstico):
+  [`scripts/evaluate_sales_forecast.py`](../../scripts/evaluate_sales_forecast.py) → informe
+  [`data/eval/evaluation_report.md`](../eval/evaluation_report.md) y `data/eval/learning_curve.png`.
 - **Ejecución y tests** (desde la raíz):
 
   ```powershell
   uv run --project data/pipelines/sales_forecast python scripts/train_sales_forecast.py
   uv run --project data/pipelines/sales_forecast python -m pytest tests/pipelines/test_sales_forecast.py -v
+  uv run --project data/pipelines/sales_forecast python scripts/evaluate_sales_forecast.py
+  uv run --project data/pipelines/sales_forecast python -m pytest tests/pipelines/test_sales_forecast_evaluation.py -v
   ```

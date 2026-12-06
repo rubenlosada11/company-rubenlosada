@@ -18,3 +18,7 @@ This folder is for **evaluation and validation**: evaluation datasets, golden se
   `predictions.csv`, `cv_results.csv` and `figures/`. Committed on purpose: they are the experiment's deliverable, small
   and deterministic (a new run produces the same bytes). Report (in Spanish):
   [`data/pipelines/sales_forecast/README.md`](../pipelines/sales_forecast/README.md).
+- `evaluation_report.md`, `learning_curve.png` and `sales_forecast/evaluation/` — formal evaluation of that model
+  (`scripts/evaluate_sales_forecast.py`): temporal cross-validation over the 8 training years (5 yearly folds), MAE and
+  RMSE for training and validation, learning curve and diagnosis. Versioned and deterministic as well. Report (in
+  Spanish): [`evaluation_report.md`](./evaluation_report.md).
