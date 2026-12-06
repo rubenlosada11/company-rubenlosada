@@ -6,7 +6,15 @@
 
 ## Estado actual (resumen)
 
-- **Rama de trabajo:** `feature/sales-forecast-model` (desde `main` @ `42a94ee`, tras fusionar la PR #34 de DEV-55).
+- **Rama de trabajo:** `feature/regression-model-evaluation` (desde `main` @ `671985e`, tras fusionar la PR #35).
+- **Evaluación de un modelo de regresión** (práctica sin número de hito; mismo BRIEFING): evaluación formal del Random
+  Forest de predicción de ventas sin cambiarlo. Validación cruzada temporal de 5 pliegues anuales (2019–2023, solo años
+  de entrenamiento, ventana expansiva, sin hueco): **MAE de validación 35.997 ± 3.000 €** y **RMSE 43.370 ± 4.027 €**
+  (entrenamiento 22.583 ± 2.901 € y 26.863 ± 3.677 €), curva de aprendizaje en `data/eval/learning_curve.png`, informe
+  `data/eval/evaluation_report.md`. Diagnóstico: **bien ajustado**, con un sesgo que cambia de signo con el ritmo de
+  crecimiento de cada año (correlación −0,98); acción correctiva propuesta (no aplicada): nivel ajustado por el
+  crecimiento reciente, a confirmar con un experimento con criterio fijado. Staging como piloto a un mes, no producción.
+  **PR #36** abierta hacia `main` (2026-12-06) con capturas en `docs/screenshots/regression-model-evaluation/`.
 - **Predicción de ventas con un modelo de regresión** (práctica sin número de hito; BRIEFING
   [`CONTEXT-sales-forecasting.es.md`](../CONTEXT-sales-forecasting.es.md), copia literal del oficial): Random Forest
   (`random_state=42`) que predice los ingresos mensuales consolidados de `data/raw/trackflow_sales.csv` (CSV oficial,
@@ -19,7 +27,7 @@
   MAE 39.491 € (MAPE 3,07 %), RMSE 44.517 €, R² 0,932, Gini normalizado 0,898, K² de D'Agostino-Pearson 2,29 (p 0,318),
   cobertura del intervalo del 80 % 91,7 %; −28 % de MAE frente a la mejor referencia sin modelo; recursivo a 24 meses MAPE
   3,32 %. «K2 Score» sin definición oficial (pendiente de confirmar). **Verificado** (2026-12-06): ver la entrada del
-  historial.
+  historial. **PR #35 fusionada** (`671985e`, 2026-12-06) y ficha creada en Notion.
 - **Colas de mensajes y tareas asíncronas — DEV-55** (práctica sin número de hito): `POST /reporting/pipeline-runs`
   deja de ejecutar el flow de Prefect dentro de la petición y lo **encola** en Redis: 202 `{"task_id"}` en ~5 ms
   (servidor) frente a 3,7–70,6 s antes. Un worker de Celery ([`services/api/app/celery_app.py`](../services/api/app/celery_app.py),
@@ -1733,6 +1741,8 @@ PR con etiqueta `async-tasks` y ficha de Notion incluidos).
 Práctica sin número de hito. El desarrollador pidió avanzar por todas las fases con mis recomendaciones y detenerme
 antes de abrir la PR (la ficha de Notion va después).
 
+> Cierre (2026-12-06): PR #35 fusionada (`671985e`) y ficha creada en Notion («Prácticas — Bootcamp»).
+
 - **Auditoría:** el BRIEFING y el CSV (en Descargas) coinciden byte a byte con los oficiales del syllabus
   (`4GeeksAcademy/ai-engineering-syllabus`, `content/contexts/sales-forecasting/trackflow/`); el BRIEFING decía que el
   CSV ya estaba en `data/raw/`, pero no estaba. 120 meses, sin nulos, duplicados ni huecos; `revenue = envíos × ingreso
@@ -1753,7 +1763,34 @@ antes de abrir la PR (la ficha de Notion va después).
   ficheros nuevos; 6 mutaciones (rodantes con el mes actual, lag del mes siguiente, dos de la frontera del split, meses
   faltantes, orden del Gini) detectadas; dos ejecuciones con salidas idénticas byte a byte; CSV con un céntimo cambiado → código 1 sin escribir
   nada; huella del CSV igual antes y después.
-- **Pendiente:** PR (el desarrollador la autoriza), ficha de Notion, confirmar qué significa «K2 Score» con el tech lead.
+- **Pendiente:** confirmar qué significa «K2 Score» con el tech lead (PR y ficha de Notion hechas, ver el cierre).
+
+### 2026-12-06 — Evaluación de un modelo de regresión (rama `feature/regression-model-evaluation`)
+
+Práctica sin número de hito (enunciado en Descargas: «Prompt Evaluación de un Modelo de Regresión»). El desarrollador
+pidió avanzar por todas las fases con mis recomendaciones y detenerme antes de crear la PR con un borrador; Notion al
+final. El enunciado pide commits sin `Co-authored-by`.
+
+- **Auditoría:** el modelo del proyecto anterior se reproduce byte a byte (salvo las rutas de `--output-dir` dentro de
+  `metrics.json`); features causales (`shift` antes de `rolling`), sin transformaciones aprendidas (ni escalado ni
+  imputación); riesgo detectado: los hiperparámetros se eligieron con los pliegues 2020–2023, que se reutilizan aquí
+  (optimismo por selección pequeño: el ganador y el segundo de la rejilla se separan un 0,8 %).
+- **Implementado:** `data/process/sales_forecast/cross_validation.py` (pliegues con `TimeSeriesSplit` y sus
+  invariantes), `evaluation.py` (MAE/RMSE por pliegue, media ± desviación muestral, curva de aprendizaje temporal,
+  comprobaciones de fuga), `scripts/evaluate_sales_forecast.py` (reconstrucción verificada del modelo, figura, JSON y
+  CSV), informe `data/eval/evaluation_report.md` y 31 tests en `tests/pipelines/test_sales_forecast_evaluation.py`.
+  Sin dependencias nuevas.
+- **Resultados:** ver «Estado actual». Pliegues 2–5 con MAE idéntico al `cv_results.csv` original. Validación plana a
+  partir de 24–30 meses; error de entrenamiento al nivel del ruido mensual estimado (23.034 €); recursivo a 12 meses
+  inestable (46.851 ± 10.680 €); 9 de 10 noviembres/diciembres subestimados (−2,36 %).
+- **Verificado (2026-12-06):** 65 tests del entorno del experimento (34 + 31); `tests/pipelines` con el entorno de la API
+  15 + 2 omitidos; 8 mutaciones detectadas (rolling sin `shift`, lag del mes actual, barajar, sin control de solape,
+  `ddof=0`, curva con los primeros meses, entrenar con todas las filas, RMSE sin raíz); dos ejecuciones con salidas
+  idénticas byte a byte; ruff puntual limpio salvo E402 (mismo patrón que el script original).
+- **Entrega:** PR #36 abierta hacia `main` (sin merge; el repositorio no tiene CI). Capturas del desarrollador en
+  `docs/screenshots/regression-model-evaluation/` (script, tests de la evaluación, suite completa e informe en GitHub),
+  embebidas en la PR por SHA.
+- **Pendiente:** fusión (desarrollador), ficha de Notion; experimento de §10 del informe si se aprueba.
 
 ## Trabajo pendiente
 
@@ -1878,6 +1915,9 @@ antes de abrir la PR (la ficha de Notion va después).
 17. DEV-55 (colas de mensajes): PR #34 fusionada (`42a94ee`) y ficha de Notion creada. Pendiente: aplicar la migración
     `20261116120000_task_dead_letters.sql` en Supabase, capturas de Flower en la PR (desarrollador) y Redis, worker y
     Flower en `docker-compose.prod.yml` (decisión de infraestructura).
-18. Predicción de ventas (`feature/sales-forecast-model`): abrir la PR hacia `main` (sin merge), ficha en «Prácticas —
-    Bootcamp» de Notion y confirmar «K2 Score». Posibles siguientes pasos del informe (§10 del README): reentrenamiento
+18. Predicción de ventas: PR #35 fusionada (`671985e`) y ficha de Notion creada. Pendiente: confirmar «K2 Score» con el
+    tech lead y la diferencia de facturación entre `CONTEXT.es.md` (~9 M€/año) y el dataset (16,2 M€ en 2025). Posibles siguientes pasos del informe (§10 del README): reentrenamiento
     mensual, monitorización del PSI del ratio, datos por mercado y piloto frente a la previsión manual.
+19. Evaluación del modelo de regresión: PR #36 abierta (con capturas) y pendiente de fusión; ficha en «Prácticas —
+    Bootcamp». Propuesta del informe (§10), sin aplicar: experimento del nivel ajustado por el
+    crecimiento reciente con el criterio de aceptación fijado; piloto a un mes en staging.

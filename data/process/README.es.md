@@ -14,6 +14,8 @@ Esta carpeta contiene **datos procesados/intermedios** y/o artefactos derivados 
   [`data/pipelines/pipeline.py`](../pipelines/pipeline.py).
 - [`sales_forecast/`](./sales_forecast/) — **funciones puras** del modelo de predicción de ventas (código, no datos):
   carga y validación del CSV (`dataset`), separación 8/2 años (`split`), features causales (`features`), predicción con
-  un modelo ya entrenado (`forecast`) y métricas (`metrics`). Sin scikit-learn ni gráficos; las usa
-  [`scripts/train_sales_forecast.py`](../../scripts/train_sales_forecast.py) con el entorno de
+  un modelo ya entrenado (`forecast`), métricas (`metrics`), pliegues de validación cruzada temporal
+  (`cross_validation`, el único que importa scikit-learn) y evaluación del modelo (`evaluation`). Sin gráficos; las usan
+  [`scripts/train_sales_forecast.py`](../../scripts/train_sales_forecast.py) y
+  [`scripts/evaluate_sales_forecast.py`](../../scripts/evaluate_sales_forecast.py) con el entorno de
   [`data/pipelines/sales_forecast/`](../pipelines/sales_forecast/README.md).

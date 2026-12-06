@@ -26,3 +26,7 @@ Each subfolder or file under `data/pipelines/` should represent **one pipeline o
   [`scripts/train_sales_forecast.py`](../../scripts/train_sales_forecast.py). From the repo root:
   `uv run --project data/pipelines/sales_forecast python scripts/train_sales_forecast.py`; tests:
   `uv run --project data/pipelines/sales_forecast python -m pytest tests/pipelines/test_sales_forecast.py -v`.
+  Formal evaluation (temporal cross-validation, learning curve, diagnosis):
+  `uv run --project data/pipelines/sales_forecast python scripts/evaluate_sales_forecast.py` → report (in Spanish)
+  [`data/eval/evaluation_report.md`](../eval/evaluation_report.md); tests in
+  `tests/pipelines/test_sales_forecast_evaluation.py`.
