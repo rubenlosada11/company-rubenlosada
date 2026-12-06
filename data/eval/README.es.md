@@ -11,3 +11,13 @@ Esta carpeta está orientada a **evaluación y validación**: datasets de evalua
   eventos leídos y rechazados por motivo, avisos, cambios por semana, datos de Prefect y las filas publicadas. Lo
   escribe la task opcional `write-eval-snapshot`; si falla, la ejecución queda como parcial. Ruta configurable con
   `PIPELINE_EVAL_DIR`. Sin datos personales.
+
+## Resultados versionados
+
+- `sales_forecast/` — resultados del modelo de predicción de ventas (`scripts/train_sales_forecast.py`):
+  `metrics.json` (split, hiperparámetros, métricas de prueba, PSI, Gini, K², referencias sin modelo y cifras del EDA),
+  `predictions.csv` (los 24 meses de prueba: real, predicción, intervalos y referencias), `cv_results.csv` (validación
+  temporal de cada combinación de hiperparámetros) y `figures/` (EDA, predicción frente a real con su rango de
+  variabilidad, errores por mes e importancia de las features). **Sí se versionan:** son el entregable del experimento,
+  pequeños y deterministas (una nueva ejecución produce los mismos bytes). Informe:
+  [`data/pipelines/sales_forecast/README.md`](../pipelines/sales_forecast/README.md).

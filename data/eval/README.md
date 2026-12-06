@@ -11,3 +11,10 @@ This folder is for **evaluation and validation**: evaluation datasets, golden se
 
 - `weekly_performance/` — one JSON snapshot per weekly pipeline run (quality counts, warnings, changes and published
   rows), written by the optional `write-eval-snapshot` task. Configurable with `PIPELINE_EVAL_DIR`.
+
+## Versioned results
+
+- `sales_forecast/` — sales forecasting model results (`scripts/train_sales_forecast.py`): `metrics.json`,
+  `predictions.csv`, `cv_results.csv` and `figures/`. Committed on purpose: they are the experiment's deliverable, small
+  and deterministic (a new run produces the same bytes). Report (in Spanish):
+  [`data/pipelines/sales_forecast/README.md`](../pipelines/sales_forecast/README.md).
