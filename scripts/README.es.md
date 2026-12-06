@@ -81,3 +81,19 @@ uv run --project services/api --env-file services/api/.env python scripts/nightl
 
 Sus tests están en [`services/api/tests/jobs/`](../services/api/tests/jobs/). Documentación completa (arquitectura,
 estados, candado, cron, limitaciones): [`docs/telemetry/nightly-export.md`](../docs/telemetry/nightly-export.md).
+
+## Modelo de predicción de ventas
+
+[`train_sales_forecast.py`](./train_sales_forecast.py) entrena y evalúa el Random Forest que predice los ingresos
+mensuales de TrackFlow ([`CONTEXT-sales-forecasting.es.md`](../CONTEXT-sales-forecasting.es.md)): lee
+`data/raw/trackflow_sales.csv` en solo lectura, separa 2016–2023 (entrenamiento) y 2024–2025 (prueba), elige
+hiperparámetros con validación temporal dentro del entrenamiento y escribe métricas, predicciones y figuras en
+`data/eval/sales_forecast/`. Usa el entorno uv de [`data/pipelines/sales_forecast/`](../data/pipelines/sales_forecast/README.md).
+Desde la raíz del repo:
+
+```powershell
+uv run --project data/pipelines/sales_forecast python scripts/train_sales_forecast.py
+```
+
+Opciones: `--data <csv>` y `--output-dir <carpeta>`. Código de salida `1` si el CSV no es el original o incumple el
+BRIEFING. Informe completo en el README enlazado.

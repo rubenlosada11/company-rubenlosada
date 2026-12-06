@@ -19,3 +19,10 @@ Each subfolder or file under `data/pipelines/` should represent **one pipeline o
   `uv run --project services/api --env-file services/api/.env python data/pipelines/pipeline.py` (or
   `python data/pipelines/pipeline.py` with the `services/api` virtual environment active). Unit tests of the KPI
   tasks: `uv run --project services/api python -m pytest tests/pipelines/test_pipeline.py -v`.
+- **Sales forecasting — regression model (Random Forest)** — [`sales_forecast/`](./sales_forecast/): its own uv
+  environment (`pyproject.toml` + `uv.lock`) and a [README](./sales_forecast/README.md) (in Spanish) with the full report.
+  `data/raw/trackflow_sales.csv` (read only) → `data/eval/sales_forecast/`. Pure functions in
+  [`../process/sales_forecast/`](../process/sales_forecast/), script
+  [`scripts/train_sales_forecast.py`](../../scripts/train_sales_forecast.py). From the repo root:
+  `uv run --project data/pipelines/sales_forecast python scripts/train_sales_forecast.py`; tests:
+  `uv run --project data/pipelines/sales_forecast python -m pytest tests/pipelines/test_sales_forecast.py -v`.

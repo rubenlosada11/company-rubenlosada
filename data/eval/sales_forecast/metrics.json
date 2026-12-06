@@ -1,0 +1,344 @@
+{
+  "dataset": {
+    "path": "data/raw/trackflow_sales.csv",
+    "sha256_lf_normalized": "55702de2b06745b5aa810f4e0faa5ad6c49c49581c83dadc91a993771553348b",
+    "unchanged_after_run": true,
+    "quality": {
+      "rows": 120,
+      "rows_by_market": {
+        "consolidated": 120
+      },
+      "nulls_by_column": {
+        "month": 0,
+        "revenue_eur": 0,
+        "shipments_processed": 0,
+        "avg_revenue_per_shipment_eur": 0,
+        "market": 0
+      },
+      "duplicated_rows": 0,
+      "duplicated_months_consolidated": 0,
+      "unparseable_months": 0,
+      "first_month": "2016-01",
+      "last_month": "2025-12",
+      "missing_months": [],
+      "non_positive_revenue": 0,
+      "max_relative_error_revenue_vs_shipments_x_avg": 8.524471190819218e-06
+    }
+  },
+  "split": {
+    "boundary": "2024-01-01",
+    "sets": [
+      {
+        "set": "Entrenamiento",
+        "start": "2016-01-01",
+        "end": "2023-12-01",
+        "years": 8,
+        "first_year": 2016,
+        "last_year": 2023,
+        "rows": 96
+      },
+      {
+        "set": "Prueba",
+        "start": "2024-01-01",
+        "end": "2025-12-01",
+        "years": 2,
+        "first_year": 2024,
+        "last_year": 2025,
+        "rows": 24
+      }
+    ]
+  },
+  "features": {
+    "model_features": [
+      "month_of_year",
+      "month_sin",
+      "month_cos",
+      "lag_1_rel",
+      "lag_12_rel",
+      "volatility_12",
+      "growth_3m_yoy"
+    ],
+    "target": "target_ratio = revenue_eur / rolling_mean_12 (predicción en EUR = ratio × rolling_mean_12)",
+    "train_rows_used": 81,
+    "train_rows_first_month": "2017-04",
+    "test_rows": 24
+  },
+  "model": {
+    "algorithm": "RandomForestRegressor (scikit-learn)",
+    "random_state": 42,
+    "n_estimators": 500,
+    "best_params": {
+      "max_depth": 3,
+      "max_features": 0.5,
+      "min_samples_leaf": 1
+    },
+    "cv": {
+      "method": "TimeSeriesSplit(n_splits=4, test_size=12)",
+      "folds": [
+        {
+          "fold": 1,
+          "train": "2017-04–2019-12",
+          "validation": "2020-01–2020-12",
+          "train_rows": 33,
+          "seasonal_naive_mae_eur": 41870.76
+        },
+        {
+          "fold": 2,
+          "train": "2017-04–2020-12",
+          "validation": "2021-01–2021-12",
+          "train_rows": 45,
+          "seasonal_naive_mae_eur": 78871.75
+        },
+        {
+          "fold": 3,
+          "train": "2017-04–2021-12",
+          "validation": "2022-01–2022-12",
+          "train_rows": 57,
+          "seasonal_naive_mae_eur": 41262.44
+        },
+        {
+          "fold": 4,
+          "train": "2017-04–2022-12",
+          "validation": "2023-01–2023-12",
+          "train_rows": 69,
+          "seasonal_naive_mae_eur": 110373.73
+        }
+      ],
+      "best_cv_mae_eur": 35195.51,
+      "best_cv_mae_std_eur": 2405.7,
+      "grid_size": 27
+    },
+    "train_in_sample": {
+      "mae_eur": 27339.22,
+      "mape_pct": 2.75
+    },
+    "feature_importance_mdi": {
+      "month_of_year": 0.3977,
+      "lag_12_rel": 0.3942,
+      "month_cos": 0.1254,
+      "lag_1_rel": 0.0264,
+      "volatility_12": 0.024,
+      "month_sin": 0.0204,
+      "growth_3m_yoy": 0.0117
+    }
+  },
+  "evaluation_test": {
+    "mean_monthly_revenue_test_eur": 1299073.05,
+    "one_step": {
+      "mse_eur2": 1981780669.0,
+      "mse_pct_of_mean_revenue_squared": 0.1174,
+      "rmse_eur": 44517.2,
+      "rmse_pct_of_mean_monthly_revenue": 3.43,
+      "mae_eur": 39490.56,
+      "mape_pct": 3.07,
+      "r2": 0.9323,
+      "bias_eur": 3777.54,
+      "normalized_gini": 0.8983,
+      "interval_nominal_pct": 80,
+      "interval_log_residual_quantiles": [
+        -0.04932,
+        0.04902
+      ],
+      "interval_coverage_pct": 91.67,
+      "interval_mean_width_eur": 128161.78,
+      "tree_band_coverage_pct": 41.67,
+      "tree_band_mean_width_eur": 72496.26,
+      "k2_dagostino_pearson_residuals": 2.2928,
+      "k2_pvalue": 0.3178,
+      "residual_std_eur": 45310.65
+    },
+    "recursive_24_months": {
+      "mse_eur2": 2464267948.0,
+      "mse_pct_of_mean_revenue_squared": 0.146,
+      "rmse_eur": 49641.39,
+      "rmse_pct_of_mean_monthly_revenue": 3.82,
+      "mae_eur": 41626.76,
+      "mape_pct": 3.32,
+      "r2": 0.9158,
+      "bias_eur": 27357.15,
+      "normalized_gini": 0.8978,
+      "tree_band_coverage_pct": 54.17,
+      "mape_2024_pct": 3.64,
+      "mape_2025_pct": 3.0,
+      "k2_dagostino_pearson_residuals": 1.6966
+    },
+    "psi": {
+      "revenue_train_vs_test": 5.8925,
+      "target_ratio_train_vs_test": 0.1674,
+      "prediction_vs_actual_test": 1.5555,
+      "bins": 5,
+      "epsilon": 0.0001,
+      "market_mix_los_angeles_vs_zaragoza": null,
+      "market_mix_note": "No calculable: el CSV solo trae filas `consolidated` (BRIEFING §5); no se inventa el reparto."
+    },
+    "k2_score_note": "Sin definición oficial de «K2 Score». Se reporta el K² de D'Agostino-Pearson de los residuos (scipy.stats.normaltest) y el R² con su nombre; ver data/process/sales_forecast/metrics.py.",
+    "baselines_one_step": {
+      "naive_last_month": {
+        "mse_eur2": 29045904411.0,
+        "mse_pct_of_mean_revenue_squared": 1.7211,
+        "rmse_eur": 170428.59,
+        "rmse_pct_of_mean_monthly_revenue": 13.12,
+        "mae_eur": 111863.41,
+        "mape_pct": 8.3,
+        "r2": 0.0077,
+        "bias_eur": -8576.8,
+        "normalized_gini": 0.403
+      },
+      "seasonal_naive_same_month_last_year": {
+        "mse_eur2": 8683335405.0,
+        "mse_pct_of_mean_revenue_squared": 0.5145,
+        "rmse_eur": 93184.42,
+        "rmse_pct_of_mean_monthly_revenue": 7.17,
+        "mae_eur": 79723.87,
+        "mape_pct": 5.99,
+        "r2": 0.7033,
+        "bias_eur": -73526.56,
+        "normalized_gini": 0.8514
+      },
+      "seasonal_naive_with_growth": {
+        "mse_eur2": 4228034846.0,
+        "mse_pct_of_mean_revenue_squared": 0.2505,
+        "rmse_eur": 65023.34,
+        "rmse_pct_of_mean_monthly_revenue": 5.01,
+        "mae_eur": 54989.73,
+        "mape_pct": 4.34,
+        "r2": 0.8556,
+        "bias_eur": 8302.61,
+        "normalized_gini": 0.7943
+      }
+    },
+    "baselines_recursive": {
+      "repeat_2023": {
+        "mse_eur2": 15355054004.0,
+        "mse_pct_of_mean_revenue_squared": 0.9099,
+        "rmse_eur": 123915.51,
+        "rmse_pct_of_mean_monthly_revenue": 9.54,
+        "mae_eur": 103201.42,
+        "mape_pct": 7.68,
+        "r2": 0.4754,
+        "bias_eur": -97517.34,
+        "normalized_gini": 0.7274
+      },
+      "2023_times_last_annual_growth": {
+        "mse_eur2": 11649924922.0,
+        "mse_pct_of_mean_revenue_squared": 0.6903,
+        "rmse_eur": 107934.82,
+        "rmse_pct_of_mean_monthly_revenue": 8.31,
+        "mae_eur": 93013.19,
+        "mape_pct": 7.33,
+        "r2": 0.602,
+        "bias_eur": 90936.63,
+        "normalized_gini": 0.9211
+      }
+    },
+    "largest_abs_errors_one_step": [
+      {
+        "month": "2024-01-01",
+        "error_pct": 6.56
+      },
+      {
+        "month": "2025-03-01",
+        "error_pct": -6.45
+      },
+      {
+        "month": "2024-08-01",
+        "error_pct": 4.58
+      },
+      {
+        "month": "2024-10-01",
+        "error_pct": 4.46
+      },
+      {
+        "month": "2025-11-01",
+        "error_pct": -4.31
+      }
+    ],
+    "mape_by_month_of_year_pct": {
+      "1": 4.53,
+      "2": 2.98,
+      "3": 3.65,
+      "4": 2.15,
+      "5": 3.46,
+      "6": 0.78,
+      "7": 3.32,
+      "8": 4.06,
+      "9": 2.48,
+      "10": 3.92,
+      "11": 2.99,
+      "12": 2.47
+    }
+  },
+  "eda": {
+    "annual_revenue_eur": {
+      "2016": 9384261.3,
+      "2017": 10282891.08,
+      "2018": 10470156.27,
+      "2019": 11456724.84,
+      "2020": 11791466.9,
+      "2021": 12737927.89,
+      "2022": 13094183.85,
+      "2023": 14418668.57,
+      "2024": 14994447.27,
+      "2025": 16183306.01
+    },
+    "annual_growth_pct": {
+      "2017": 9.58,
+      "2018": 1.82,
+      "2019": 9.42,
+      "2020": 2.92,
+      "2021": 8.03,
+      "2022": 2.8,
+      "2023": 10.12,
+      "2024": 3.99,
+      "2025": 7.93
+    },
+    "seasonal_index_vs_annual_mean_pct_train": {
+      "1": -1.85,
+      "2": -16.07,
+      "3": -4.33,
+      "4": -2.31,
+      "5": -4.41,
+      "6": -5.69,
+      "7": -2.88,
+      "8": -2.17,
+      "9": -4.98,
+      "10": -3.48,
+      "11": 25.04,
+      "12": 23.14
+    },
+    "decomposition_seasonal_factor_train": {
+      "1": 1.0138,
+      "2": 0.8593,
+      "3": 0.9727,
+      "4": 0.9889,
+      "5": 0.9661,
+      "6": 0.9484,
+      "7": 0.9679,
+      "8": 0.9681,
+      "9": 0.9399,
+      "10": 0.946,
+      "11": 1.2295,
+      "12": 1.1994
+    },
+    "peak_vs_normal_months_pct": {
+      "november": 27.02,
+      "december": 23.9,
+      "february": -11.23
+    },
+    "decomposition_residual_std": 0.0258,
+    "decomposition_residual_outliers_abs_z_gt_3": [],
+    "figures": {
+      "history": "data/eval/sales_forecast/figures/eda_history.png",
+      "annual": "data/eval/sales_forecast/figures/eda_annual.png",
+      "seasonality": "data/eval/sales_forecast/figures/eda_seasonality.png",
+      "distribution": "data/eval/sales_forecast/figures/eda_distribution.png",
+      "decomposition": "data/eval/sales_forecast/figures/eda_decomposition.png"
+    }
+  },
+  "figures": {
+    "forecast_test": "data/eval/sales_forecast/figures/forecast_test.png",
+    "forecast_recursive": "data/eval/sales_forecast/figures/forecast_recursive.png",
+    "errors_by_month": "data/eval/sales_forecast/figures/errors_by_month.png",
+    "feature_importance": "data/eval/sales_forecast/figures/feature_importance.png"
+  }
+}

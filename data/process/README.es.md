@@ -12,3 +12,8 @@ Esta carpeta contiene **datos procesados/intermedios** y/o artefactos derivados 
   transformación completa con controles de coherencia, huella de los datos y versión del código para la caché de
   Prefect (`transform`). Funciones puras sobre DataFrames: sin base de datos ni Prefect. Las usa
   [`data/pipelines/pipeline.py`](../pipelines/pipeline.py).
+- [`sales_forecast/`](./sales_forecast/) — **funciones puras** del modelo de predicción de ventas (código, no datos):
+  carga y validación del CSV (`dataset`), separación 8/2 años (`split`), features causales (`features`), predicción con
+  un modelo ya entrenado (`forecast`) y métricas (`metrics`). Sin scikit-learn ni gráficos; las usa
+  [`scripts/train_sales_forecast.py`](../../scripts/train_sales_forecast.py) con el entorno de
+  [`data/pipelines/sales_forecast/`](../pipelines/sales_forecast/README.md).

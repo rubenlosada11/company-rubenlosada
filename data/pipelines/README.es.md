@@ -36,3 +36,19 @@ Cada subcarpeta o archivo dentro de `data/pipelines/` debe representar **un pipe
   `services/api`).
 - **Dónde quedan los KPIs:** `reporting.weekly_warehouse_client_performance` (los sirve
   `GET /reporting/weekly-warehouse-client-performance` y los muestra el backoffice en `/reporting`).
+
+### Predicción de ventas — modelo de regresión (Random Forest)
+
+- **Carpeta:** [`sales_forecast/`](./sales_forecast/) — entorno uv propio (`pyproject.toml` + `uv.lock`) y
+  [README](./sales_forecast/README.md) con el informe completo (datos, split 8/2 años, features, algoritmo, métricas,
+  visualización y limitaciones). BRIEFING: [`CONTEXT-sales-forecasting.es.md`](../../CONTEXT-sales-forecasting.es.md).
+- **Origen → destino:** `data/raw/trackflow_sales.csv` (solo lectura) → `data/eval/sales_forecast/` (métricas,
+  predicciones y figuras). Sin base de datos ni Prefect.
+- **Código:** funciones puras en [`../process/sales_forecast/`](../process/sales_forecast/); script
+  [`scripts/train_sales_forecast.py`](../../scripts/train_sales_forecast.py).
+- **Ejecución y tests** (desde la raíz):
+
+  ```powershell
+  uv run --project data/pipelines/sales_forecast python scripts/train_sales_forecast.py
+  uv run --project data/pipelines/sales_forecast python -m pytest tests/pipelines/test_sales_forecast.py -v
+  ```

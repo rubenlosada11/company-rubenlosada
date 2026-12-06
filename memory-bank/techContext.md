@@ -19,10 +19,10 @@ JS es autónomo, con su propio `package.json` y `package-lock.json`, y se opera 
 | `packages/shared/` | `@repo/shared-types`: tipos de dominio (`Carrier`, `Shipment`, `ReturnRequest`, `Client`) y utilidades TS puras. `dist/` está versionado. |
 | `packages/analisis-incidencias/` | Paquete Python (solo biblioteca estándar, `uv_build`, `src/`): carga, validación, métricas y exportación del CSV de incidencias de CX. Lo usan `scripts/analyze.py` y `services/api`. Contexto: `CONTEXT-incidencias.es.md`. Incluye `gestor.py`: valores, validación, transiciones y mapeos del gestor de incidencias (`CONTEXT-gestor-incidencias.es.md`), que usan la API y `scripts/seed_incidents.py`. |
 | `services/api/` | **FastAPI + Pydantic + TinyDB**, Python gestionado con **uv** (`pyproject.toml` + `uv.lock` propios), tests con `pytest`. Directorio de proveedores (`/suppliers`, contexto `CONTEXT-directorio.md`), analizador de incidencias (`/api/incidents`, contexto `CONTEXT-incidencias.es.md`), gestor de incidencias (también en `/api/incidents`; `docs/gestor-incidencias.md`) y autenticación JWT (`/auth`, `/users`, `/profiles`; `docs/autenticacion.md`), con recuperación y cambio de contraseña y emails por Resend (AUTH-03), e inventario del Hito 5 (`/inventory`, **SQLModel** sobre SQLite local; `docs/inventario.md`). |
-| `scripts/` | `analyze.py`: CLI del analizador de incidencias (+ `incidents-trackflow.csv` de prueba y `tests/`). `seed_incidents.py`: carga ese CSV en el gestor de incidencias (necesita el entorno de la API). `nightly_export.py`: proceso nocturno de telemetría (DEV-53; entorno de la API, registro en `job_runs`). |
+| `scripts/` | `analyze.py`: CLI del analizador de incidencias (+ `incidents-trackflow.csv` de prueba y `tests/`). `seed_incidents.py`: carga ese CSV en el gestor de incidencias (necesita el entorno de la API). `nightly_export.py`: proceso nocturno de telemetría (DEV-53; entorno de la API, registro en `job_runs`). `train_sales_forecast.py`: entrenamiento y evaluación del modelo de predicción de ventas (entorno de `data/pipelines/sales_forecast`). |
 | `agents/`, `skills/`, `mcps/`, `workflows/`, `infra/`, `internal/`, `shared/` | Solo README/plantillas (`agents/_template`, `skills/_template`). |
-| `data/` | Pipelines de datos con Prefect 3: `data/pipelines/pipeline.py` (punto de entrada) y `weekly_performance/`; transformaciones puras en `data/process/`; `data/raw/` y `data/eval/` solo con salidas de ejecución ignoradas en git (incluidos los `telemetry_YYYY-MM-DD.csv` del proceso nocturno). |
-| `tests/` | Tests transversales de la raíz: hoy solo `tests/pipelines/test_pipeline.py` (unitarios de las tasks de KPI del Hito 6; se ejecutan con el entorno de `services/api`). Sin `__init__.py`. |
+| `data/` | Pipelines de datos con Prefect 3: `data/pipelines/pipeline.py` (punto de entrada) y `weekly_performance/`; transformaciones puras en `data/process/`; `data/raw/` y `data/eval/` con salidas de ejecución ignoradas en git (incluidos los `telemetry_YYYY-MM-DD.csv` del proceso nocturno). Modelo de predicción de ventas: proyecto uv propio en `data/pipelines/sales_forecast/` (sin Prefect), funciones puras en `data/process/sales_forecast/`, dataset versionado `data/raw/trackflow_sales.csv` y resultados versionados en `data/eval/sales_forecast/`. |
+| `tests/` | Tests transversales de la raíz: `tests/pipelines/test_pipeline.py` (unitarios de las tasks de KPI del Hito 6; entorno de `services/api`) y `tests/pipelines/test_sales_forecast.py` (modelo de predicción de ventas; entorno de `data/pipelines/sales_forecast`, se omite con el de la API). Sin `__init__.py`. |
 | `docs/` | `hitos.md` (registro de hitos), `ARCHITECTURE_PROPOSAL.md` (propuesta de backend; no es un hito) + READMEs. |
 | `memory-bank/`, `AGENTS.md`, `.agents/` | Infraestructura para agentes (Hito 4). |
 
@@ -171,6 +171,15 @@ Docker (desde la **raíz** del repo; detalle en `docs/docker.md`). Website `:300
 | Enviar imágenes al VPS | `cmd /c "docker save trackflow-interfaces:%IMAGE_TAG% trackflow-backend:%IMAGE_TAG% \| ssh -C bc-vps-248 docker load"` |
 | Producción (en el VPS, `/opt/company-rubenlosada`) | `docker compose -f docker-compose.prod.yml up -d --no-build` · `… ps` · `… logs -f` |
 | Acceso a producción (túnel) | `ssh -N -L 13000:127.0.0.1:3000 -L 13001:127.0.0.1:3001 -L 18000:127.0.0.1:8000 bc-vps-248` |
+
+Modelo de predicción de ventas (**desde la raíz**; entorno uv propio, `data/pipelines/sales_forecast/`):
+
+| Acción | Comando |
+| --- | --- |
+| Instalar el entorno (crea su `.venv`) | `uv sync --project data/pipelines/sales_forecast --locked` |
+| Entrenar, evaluar y regenerar `data/eval/sales_forecast/` (~45 s, determinista) | `uv run --project data/pipelines/sales_forecast python scripts/train_sales_forecast.py` |
+| Tests | `uv run --project data/pipelines/sales_forecast python -m pytest tests/pipelines/test_sales_forecast.py -v` |
+| Comprobar el lock | `uv lock --project data/pipelines/sales_forecast --check` |
 
 Analizador de incidencias (Python ≥ 3.11 del sistema, sin instalar nada):
 
@@ -648,6 +657,26 @@ Práctica sin hito, rama `feature/async-tasks-celery` (2026-11-16). Detalle y ev
 | Redis `redis:8.10.3-alpine`, `noeviction` + `maxmemory 256mb`, AOF en volumen, solo 127.0.0.1 | Nunca descartar mensajes en silencio; los pendientes sobreviven a reinicios |
 | Worker con la imagen del backend, `data/` montado, `PREFECT_HOME=/tmp/prefect`, `concurrency 1`, `restart: unless-stopped`; Flower con la misma imagen y `FLOWER_BASIC_AUTH` obligatoria | La imagen no incluye `data/`; el contenedor no tiene HOME; el pipeline admite una ejecución a la vez |
 | Tests: modo eager + backend `cache+memory://` + Redis simulado solo en `tests/conftest.py`; suites opcionales con PostgreSQL y con el stack Docker real | Suite rápida sin servicios; integración real verificable |
+
+## Decisiones técnicas de la predicción de ventas (modelo de regresión)
+
+Práctica sin hito, rama `feature/sales-forecast-model` (2026-12-06). Informe en `data/pipelines/sales_forecast/README.md`.
+
+| Decisión | Motivo |
+| --- | --- |
+| Proyecto uv propio `data/pipelines/sales_forecast/` (no instalable), no `uv init` en la raíz ni dependencias en `services/api` | Un `pyproject.toml` raíz sería un workspace raíz (confirmación); scikit-learn/matplotlib engordarían la imagen de la API. Mismo patrón `uv run --project …` |
+| CSV versionado en `data/raw/` con huella SHA-256 normalizada a LF (`EXPECTED_SHA256_LF`) | El BRIEFING lo sitúa ahí; el fichero oficial trae CRLF y `core.autocrlf` cambia los bytes según el sistema |
+| Split por años naturales completos; error si no hay exactamente 10 años consecutivos, si faltan meses o si hay fechas repetidas | Regla 8/2 sin recortar ni rellenar datos |
+| Objetivo `revenue / rolling_mean_12` (causal) y predicción = ratio × nivel | Un árbol no extrapola: la prueba supera el máximo de entrenamiento (PSI 5,89) |
+| Sin `shipments_processed`, `avg_revenue_per_shipment_eur` del mismo mes, `year` ni trimestre; sin escalado | Fuga (su producto es el ingreso), años fuera de rango, redundancia; los árboles son invariantes a escalas |
+| Random Forest (500 árboles, `random_state=42`), rejilla de 27 combinaciones con `TimeSeriesSplit(4, test_size=12)` dentro del entrenamiento | 81 filas, explicabilidad para Finanzas; la prueba nunca elige nada |
+| Evaluación principal a un paso (lags reales hasta t-1, sin reentrenar) + recursiva a 24 meses + 3 referencias sin modelo | Mes siguiente y escenario de planificación; un error solo significa algo frente a una referencia |
+| Intervalo empírico del 80 %: cuantiles de `log(real/pred)` de las predicciones fuera de muestra de la validación; dispersión entre árboles mostrada aparte como no calibrada | No usar la prueba para calibrar; la dispersión de árboles cubrió solo el 42 % |
+| «K2 Score» = K² de D'Agostino-Pearson de los residuos + R² en su propia fila | Sin definición oficial; no se fabrica una fórmula (pendiente de confirmar) |
+| PSI con 5 cuantiles y ε = 1e-4, tres comparaciones; la de mercados, `null` | 24 meses de prueba; el CSV solo tiene `consolidated` |
+| Resultados y figuras versionados (`data/eval/sales_forecast/`), PNG sin metadatos de versión | Son el entregable; deterministas byte a byte |
+| Tests omitidos (`importorskip`) con el entorno de la API | `pytest tests/pipelines` con ese entorno no se rompe |
+| Commits `Predicción de ventas — …`, sin `docs/hitos.md` | Práctica sin hito |
 
 ## Restricciones y cosas que el agente NO debe cambiar unilateralmente
 
