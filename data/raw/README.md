@@ -14,3 +14,11 @@ This folder is intended for **raw data** related to the company: dumps, exports,
 - `telemetry_YYYY-MM-DD.csv` — daily copy of `telemetry_events` (that UTC day's events) written by the nightly process
   [`scripts/nightly_export.py`](../../scripts/nightly_export.py). Audit/recovery backup only: no pipeline reads it.
   Never overwritten; contains user and session pseudonyms (not committed).
+
+## Versioned datasets
+
+- `trackflow_sales.csv` — TrackFlow monthly consolidated revenue, 2016-01 to 2025-12 (120 rows). Origin: the official
+  4Geeks AI Engineering syllabus CSV (`content/contexts/sales-forecasting/trackflow/`), copied unchanged; described in
+  [`CONTEXT-sales-forecasting.es.md`](../../CONTEXT-sales-forecasting.es.md). Fictitious aggregated data, no personal
+  data. **Read only:** the sales forecasting model checks its SHA-256 (line endings normalized to LF) on every run and in
+  the tests; no process writes it.
