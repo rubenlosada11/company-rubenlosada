@@ -6,7 +6,13 @@
 
 ## Estado actual (resumen)
 
-- **Rama de trabajo:** `feature/regression-model-evaluation` (desde `main` @ `671985e`, tras fusionar la PR #35).
+- **Rama de trabajo:** `feature/rag-knowledge-base` (desde `main` @ `5d2a5d7`, tras fusionar la PR #36).
+- **Hito 7 — RAG y Base de Conocimiento** (BRIEFING [`CONTEXT-training-rag.md`](../CONTEXT-training-rag.md)): asistente
+  para los account managers de Miguel Torres sobre SLA, devoluciones, transportistas y almacenamiento. Corpus de 4
+  documentos (`docs/company-knowledge-base/trackflow/`) → 14 chunks semánticos → Qdrant `trackflow_knowledge` (1024
+  dim, coseno, indexación idempotente) → `retrieve()` (k=5, `min_score` 0,40) → `generate_answer()` (gpt-6-luna) →
+  `POST /knowledge/query` (solo `{answer}`) → backoffice `/conocimiento`. Modelos del gateway de 4Geeks: embeddings
+  `pplx-embed-v1-0.6b` y generación `gpt-6-luna`. **Recall@3 = 1,000** (16/16). Diseño: `docs/rag/rag-design.md`.
 - **Evaluación de un modelo de regresión** (práctica sin número de hito; mismo BRIEFING): evaluación formal del Random
   Forest de predicción de ventas sin cambiarlo. Validación cruzada temporal de 5 pliegues anuales (2019–2023, solo años
   de entrenamiento, ventana expansiva, sin hueco): **MAE de validación 35.997 ± 3.000 €** y **RMSE 43.370 ± 4.027 €**
@@ -14,7 +20,8 @@
   `data/eval/evaluation_report.md`. Diagnóstico: **bien ajustado**, con un sesgo que cambia de signo con el ritmo de
   crecimiento de cada año (correlación −0,98); acción correctiva propuesta (no aplicada): nivel ajustado por el
   crecimiento reciente, a confirmar con un experimento con criterio fijado. Staging como piloto a un mes, no producción.
-  **PR #36** abierta hacia `main` (2026-12-06) con capturas en `docs/screenshots/regression-model-evaluation/`.
+  **PR #36 fusionada** (`5d2a5d7`, 2026-12-06), con capturas en `docs/screenshots/regression-model-evaluation/`, y
+  ficha creada en Notion.
 - **Predicción de ventas con un modelo de regresión** (práctica sin número de hito; BRIEFING
   [`CONTEXT-sales-forecasting.es.md`](../CONTEXT-sales-forecasting.es.md), copia literal del oficial): Random Forest
   (`random_state=42`) que predice los ingresos mensuales consolidados de `data/raw/trackflow_sales.csv` (CSV oficial,
@@ -1771,6 +1778,8 @@ Práctica sin número de hito (enunciado en Descargas: «Prompt Evaluación de u
 pidió avanzar por todas las fases con mis recomendaciones y detenerme antes de crear la PR con un borrador; Notion al
 final. El enunciado pide commits sin `Co-authored-by`.
 
+> Cierre (2026-12-06): PR #36 fusionada (`5d2a5d7`) y ficha creada en Notion («Prácticas — Bootcamp»).
+
 - **Auditoría:** el modelo del proyecto anterior se reproduce byte a byte (salvo las rutas de `--output-dir` dentro de
   `metrics.json`); features causales (`shift` antes de `rolling`), sin transformaciones aprendidas (ni escalado ni
   imputación); riesgo detectado: los hiperparámetros se eligieron con los pliegues 2020–2023, que se reutilizan aquí
@@ -1790,7 +1799,34 @@ final. El enunciado pide commits sin `Co-authored-by`.
 - **Entrega:** PR #36 abierta hacia `main` (sin merge; el repositorio no tiene CI). Capturas del desarrollador en
   `docs/screenshots/regression-model-evaluation/` (script, tests de la evaluación, suite completa e informe en GitHub),
   embebidas en la PR por SHA.
-- **Pendiente:** fusión (desarrollador), ficha de Notion; experimento de §10 del informe si se aprueba.
+- **Pendiente:** experimento de §10 del informe si se aprueba (PR y ficha de Notion hechas, ver el cierre).
+
+### 2026-12-07 — Hito 7: RAG y Base de Conocimiento (rama `feature/rag-knowledge-base`)
+
+Prompt del desarrollador «Hito 7 — RAG y Base de Conocimiento» (fases 0–17 + Notion). Pidió avanzar por todas las fases
+con mis recomendaciones y detenerme solo para configurar el LLM de 4Geeks y antes del push, con el borrador de la PR;
+después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits sin `Co-authored-by`.
+
+- **Auditoría:** `CONTEXT-training-rag.md` y los 4 documentos fuente son copia literal de los oficiales del syllabus
+  (comprobado). No había integración LLM, embeddings ni Qdrant. El host del gateway sale de la lección oficial de
+  4Geeks (`https://llm.4geeks.ai`, 401 sin clave).
+- **Modelos (clave del desarrollador en `services/api/.env`):** `/v1/models` lista 5 ids. Embeddings
+  `pplx-embed-v1-0.6b`: 1024 dim, no normalizados, deterministas. Chat: `gpt-6-luna` y `deepseek-v4-flash` funcionan;
+  `glm-5.3-flash` → 400 (nombre no válido en el gateway), `mimo-v2.5` → 404 (retirado de OpenRouter). Elegido
+  `gpt-6-luna` tras compararlos con el pipeline real (deepseek calculó «27 USD», no documentado, y atribuyó a Miguel
+  Torres una excepción de transportista).
+- **Infraestructura:** servicio `qdrant` (v1.20.3) en `docker-compose.yml` (127.0.0.1:6333, volumen `qdrant-data`),
+  `uv add qdrant-client openai` en `services/api`, `services/requirements.txt` regenerado, la API de Docker monta `data/`
+  y el corpus. Docker Desktop estaba parado: lo arranqué.
+- **Verificado (2026-12-07):** `setup()` real 14 chunks, 2.ª ejecución 0 vectorizados; persistencia tras reiniciar
+  Qdrant; Recall@3 16/16 (también tras el umbral; acierto más bajo 0,4545); umbral: dominio 8/8 conservado, ajenas 8/8
+  sin contexto, no documentadas 4/6 sin contexto; endpoint en vivo (200 solo `answer`, fuera de dominio sin LLM, 401,
+  422, 503 con Qdrant parado); RAG dentro de la imagen del backend recompilada; interfaz en Chrome headless contra la
+  API real (16 comprobaciones, móvil 390 px). Tests: `tests/pipelines/test_rag.py` 88, `test_knowledge.py` 23,
+  `lib/knowledge.test.ts` 17 (backoffice 295); suite de la API 1.890 + 25 omitidos (antes de añadir la ruta al
+  inventario de `test_serialization.py`, el único fallo); `tests/pipelines` 103 + 2 omitidos.
+- **Pendiente:** PR y fusión, ficha de Notion; Qdrant y variables del RAG en `docker-compose.prod.yml` (infra);
+  métrica automática de *faithfulness*; el servicio `backend` de Docker necesita la clave del gateway en el `.env` raíz.
 
 ## Trabajo pendiente
 
@@ -1918,6 +1954,10 @@ final. El enunciado pide commits sin `Co-authored-by`.
 18. Predicción de ventas: PR #35 fusionada (`671985e`) y ficha de Notion creada. Pendiente: confirmar «K2 Score» con el
     tech lead y la diferencia de facturación entre `CONTEXT.es.md` (~9 M€/año) y el dataset (16,2 M€ en 2025). Posibles siguientes pasos del informe (§10 del README): reentrenamiento
     mensual, monitorización del PSI del ratio, datos por mercado y piloto frente a la previsión manual.
-19. Evaluación del modelo de regresión: PR #36 abierta (con capturas) y pendiente de fusión; ficha en «Prácticas —
-    Bootcamp». Propuesta del informe (§10), sin aplicar: experimento del nivel ajustado por el
+19. Evaluación del modelo de regresión: PR #36 fusionada (`5d2a5d7`) y ficha de Notion creada. Propuesta del informe
+    (§10), sin aplicar: experimento del nivel ajustado por el
     crecimiento reciente con el criterio de aceptación fijado; piloto a un mes en staging.
+20. Hito 7 (RAG): rama `feature/rag-knowledge-base`; pendiente PR, fusión y ficha en «Hitos — TrackFlow». Después:
+    Qdrant y variables del RAG en producción (`docker-compose.prod.yml`, decisión de infraestructura), métrica
+    automática de *faithfulness*, ampliar el conjunto de evaluación (paráfrasis y preguntas multi-documento) y
+    reutilizar `retrieve()`/`generate_answer()` desde el agente LangGraph.

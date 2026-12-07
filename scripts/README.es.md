@@ -82,6 +82,19 @@ uv run --project services/api --env-file services/api/.env python scripts/nightl
 Sus tests están en [`services/api/tests/jobs/`](../services/api/tests/jobs/). Documentación completa (arquitectura,
 estados, candado, cron, limitaciones): [`docs/telemetry/nightly-export.md`](../docs/telemetry/nightly-export.md).
 
+## Evaluación del RAG (Hito 7)
+
+[`evaluate_rag.py`](./evaluate_rag.py) mide **Recall@3** del retrieval sobre
+[`data/eval/test-queries.json`](../data/eval/test-queries.json) con el ranking real (sin umbral) y, aparte, cuántos
+chunks relevantes sobreviven a `min_score`; también resume el umbral sobre
+[`data/eval/rag-threshold-queries.json`](../data/eval/rag-threshold-queries.json). Necesita Qdrant con la colección
+indexada y el gateway de embeddings (no llama al modelo de generación). Escribe `data/eval/rag/retrieval_eval.json`;
+sale con código `1` si Recall@3 < 0,80 o si el conjunto ya no señala los chunks que dice. Desde la raíz:
+
+```powershell
+uv run --project services/api --env-file services/api/.env python scripts/evaluate_rag.py
+```
+
 ## Modelo de predicción de ventas
 
 [`train_sales_forecast.py`](./train_sales_forecast.py) entrena y evalúa el Random Forest que predice los ingresos

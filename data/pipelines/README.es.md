@@ -37,6 +37,16 @@ Cada subcarpeta o archivo dentro de `data/pipelines/` debe representar **un pipe
 - **Dónde quedan los KPIs:** `reporting.weekly_warehouse_client_performance` (los sirve
   `GET /reporting/weekly-warehouse-client-performance` y los muestra el backoffice en `/reporting`).
 
+### Base de conocimiento RAG — recuperación y generación (Hito 7)
+
+- **Módulo:** [`rag.py`](./rag.py) — `retrieve(query, *, k=5, min_score=0.40)` (búsqueda en Qdrant + umbral de
+  similitud), `generate_answer(question, context)` (prompt con la voz del equipo Comercial + modelo de generación del
+  gateway de 4Geeks) y `query(question)`, que es literalmente `retrieve()` + `generate_answer()`. Lo usa
+  `POST /knowledge/query` de la API. Preparación del corpus, `embed()` e indexación:
+  [`../process/rag.py`](../process/rag.py).
+- **Diseño:** [`docs/rag/rag-design.md`](../../docs/rag/rag-design.md). **Tests:**
+  `uv run --project services/api python -m pytest tests/pipelines/test_rag.py -v` desde la raíz.
+
 ### Predicción de ventas — modelo de regresión (Random Forest)
 
 - **Carpeta:** [`sales_forecast/`](./sales_forecast/) — entorno uv propio (`pyproject.toml` + `uv.lock`) y

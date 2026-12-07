@@ -5,7 +5,7 @@ Tech y el estado de los hitos del proyecto **a partir del contexto de empresa** 
 proveedores** (ruta `/proveedores`), el **analizador de incidencias** de CX (ruta `/incidencias`), el **gestor de
 incidencias** (rutas `/gestor-incidencias` y `/gestor-incidencias/nueva`) y la **gestión de inventario** del Hito 5
 (rutas `/inventory/…`, ver [Inventario](#qué-muestran-las-rutas-inventory)) y el **dashboard de desempeño semanal** del
-Hito 6 (ruta `/reporting`, ver [Desempeño semanal](#qué-muestra-la-ruta-reporting)), estos cinco conectados a la API [`services/api`](../../services/api/README.md). **Se entra con login** (ruta `/login`) o creando
+Hito 6 (ruta `/reporting`, ver [Desempeño semanal](#qué-muestra-la-ruta-reporting)), estos cinco conectadosHito 6 (ruta `/reporting`, ver [Desempeño semanal](#qué-muestra-la-ruta-reporting)) y la **base de conocimiento comercial** del Hito 7 (ruta `/conocimiento`, ver [Base de conocimiento](#qué-muestra-la-ruta-conocimiento)), estos seis conectados a la API [`services/api`](../../services/api/README.md). **Se entra con login** (ruta `/login`) o creando
 una cuenta (ruta `/register`), con un token JWT; cada usuario edita sus datos de contacto en `/account/profile`, cambia
 su contraseña en `/account/change-password` y, si la olvida, la recupera por email desde `/forgot-password` (ver
 [Acceso](#acceso-login-registro-perfil-y-contraseña)).
@@ -29,7 +29,7 @@ Next.js (App Router) + React + TypeScript + Tailwind CSS, con las mismas version
 | --- | --- | --- |
 | `/login` | pública | Email y contraseña → `POST /auth/login` → token en `localStorage` → `GET /auth/me` → vuelve a `?next=` (solo rutas internas) o a `/`. Mensajes de la API en español (credenciales incorrectas, cuenta desactivada, API caída, sesión caducada o cerrada). |
 | `/register` | pública | Email, contraseña, nombre, teléfono y dirección (opcionales) y código de invitación → `POST /users` → login automático → `/`. Errores por campo (los de la API, traducidos); 409 con enlace al login; 403 si el código no es válido. |
-| `/`, `/proveedores`, `/incidencias`, `/gestor-incidencias`, `/gestor-incidencias/nueva`, `/inventory/products`, `/inventory/orders/inbound`, `/inventory/orders/outbound`, `/inventory/orders`, `/reporting` | **privada** | Panel. Sin sesión → `/login?next=<ruta>`. |
+| `/`, `/proveedores`, `/incidencias`, `/gestor-incidencias`, `/gestor-incidencias/nueva`, `/inventory/products`, `/inventory/orders/inbound`, `/inventory/orders/outbound`, `/inventory/orders`, `/reporting` | **privada**`/inventory/orders`, `/reporting`, `/conocimiento` | **privada** | Panel. Sin sesión → `/login?next=<ruta>`. |
 | `/account/profile` | **privada** | `GET /auth/me`: email y rol (solo lectura) y nombre, teléfono y dirección editables con `PUT /profiles/me`. Tarjeta «Seguridad» con el acceso al cambio de contraseña. |
 | `/forgot-password` | pública | AUTH-03. Email → `POST /auth/forgot-password` → «Revisa tu correo» con un mensaje **fijo** que no revela si el email existe. Se llega desde «¿Olvidaste tu contraseña?» del login. |
 | `/reset-password?token=…` | pública | AUTH-03. Enlace del email (sin `Referer`). Nueva contraseña + confirmación → `POST /auth/reset-password` → `/login?motivo=restablecida`. Sin token o con un enlace no válido, caducado o usado: aviso y «Volver a recuperar contraseña». |
@@ -172,6 +172,21 @@ medir» (PIPELINE_DESIGN §4.1). Piezas: [`components/reporting/WeeklyPerformanc
 [`lib/weeklyPerformance.ts`](./lib/weeklyPerformance.ts) (llamadas, semanas ISO, formato; tests en
 `lib/weeklyPerformance.test.ts`) y [`types/weeklyPerformance.ts`](./types/weeklyPerformance.ts). Diseño: PIPELINE_DESIGN
 §19.7.
+
+## Qué muestra la ruta `/conocimiento`
+
+**Hito 7.** Asistente de la **base de conocimiento comercial** para los account managers de Miguel Torres (BRIEFING
+[`CONTEXT-training-rag.md`](../../CONTEXT-training-rag.md)): se escribe una pregunta sobre SLA de entrega,
+devoluciones, transportistas o tarifas de almacenamiento y se muestra la respuesta que redacta el modelo de generación a
+partir de la documentación interna. La página solo llama a `POST /knowledge/query` (nunca a Qdrant ni al pipeline) y
+no ve chunks ni puntuaciones.
+
+Campo con contador (1.000 caracteres; Intro envía, Mayús + Intro salta de línea), preguntas frecuentes del ticket,
+estado «Consultando…», respuesta con su pregunta e historial de la sesión (la más reciente arriba), aviso de error que
+conserva la pregunta para reintentar y aviso de que las respuestas las genera una IA. Piezas:
+[`components/knowledge/KnowledgeAssistant.tsx`](./components/knowledge/KnowledgeAssistant.tsx) y
+[`lib/knowledge.ts`](./lib/knowledge.ts) (tests en `lib/knowledge.test.ts`). Diseño:
+[`docs/rag/rag-design.md`](../../docs/rag/rag-design.md#8-api-y-ui).
 
 ## Qué ocurre cuando algo falla
 
