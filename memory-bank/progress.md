@@ -1825,7 +1825,12 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
   API real (16 comprobaciones, móvil 390 px). Tests: `tests/pipelines/test_rag.py` 88, `test_knowledge.py` 23,
   `lib/knowledge.test.ts` 17 (backoffice 295); suite de la API 1.890 + 25 omitidos (antes de añadir la ruta al
   inventario de `test_serialization.py`, el único fallo); `tests/pipelines` 103 + 2 omitidos.
-- **Pendiente:** PR y fusión, ficha de Notion; Qdrant y variables del RAG en `docker-compose.prod.yml` (infra);
+- **Entrega:** PR `feat: rag knowledge base` hacia `main`, en 9 commits `Hito 7 — …`. Capturas del desarrollador en
+  `docs/screenshots/rag-knowledge-base/` (5: respuesta documentada, pregunta fuera de dominio, evaluación, tests y la
+  colección en el panel de Qdrant). Suite final de la API: 1.890 pasan, 25 omitidos y 1 fallo intermitente ajeno al
+  hito (`test_telemetry_report.py::test_different_periods_are_computed_in_parallel`, barrera de hilos con 5 s de
+  timeout; pasa 3/3 aislado); `scripts/tests` + `packages/analisis-incidencias/tests` + `tests/`: 299 + 2 omitidos.
+- **Pendiente:** fusión de la PR y ficha de Notion; Qdrant y variables del RAG en `docker-compose.prod.yml` (infra);
   métrica automática de *faithfulness*; el servicio `backend` de Docker necesita la clave del gateway en el `.env` raíz.
 
 ## Trabajo pendiente
@@ -1957,7 +1962,7 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
 19. Evaluación del modelo de regresión: PR #36 fusionada (`5d2a5d7`) y ficha de Notion creada. Propuesta del informe
     (§10), sin aplicar: experimento del nivel ajustado por el
     crecimiento reciente con el criterio de aceptación fijado; piloto a un mes en staging.
-20. Hito 7 (RAG): rama `feature/rag-knowledge-base`; pendiente PR, fusión y ficha en «Hitos — TrackFlow». Después:
+20. Hito 7 (RAG): PR `feat: rag knowledge base` abierta desde `feature/rag-knowledge-base`; pendiente fusión y ficha en «Hitos — TrackFlow». Después:
     Qdrant y variables del RAG en producción (`docker-compose.prod.yml`, decisión de infraestructura), métrica
     automática de *faithfulness*, ampliar el conjunto de evaluación (paráfrasis y preguntas multi-documento) y
     reutilizar `retrieve()`/`generate_answer()` desde el agente LangGraph.

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-07T00:12:27+00:00",
+  "generated_at": "2026-12-07T09:13:18+00:00",
   "collection": "trackflow_knowledge",
   "embedding_model": "madrid-spain/openrouter/perplexity/pplx-embed-v1-0.6b",
   "chunks_in_corpus": 14,
