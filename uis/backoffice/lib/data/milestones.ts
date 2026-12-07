@@ -56,4 +56,12 @@ export const MILESTONES: readonly Milestone[] = [
       "Pipeline semanal de desempeño con subflows de Prefect 3 (extracción, transformación con una task por KPI y carga), tests unitarios de los KPIs y dashboard de negocio en el backoffice (/reporting).",
     paths: ["data/pipelines/", "data/process/", "tests/pipelines/", "uis/backoffice/"],
   },
+  {
+    number: 7,
+    name: "RAG y Base de Conocimiento",
+    status: "delivered", // entregado al fusionar su PR en main (2026-12)
+    summary:
+      "Asistente para el equipo Comercial que responde sobre SLA, devoluciones, transportistas y almacenamiento a partir de la documentación interna: chunking semántico, Qdrant, modelos de 4Geeks, POST /knowledge/query y página /conocimiento del backoffice.",
+    paths: ["data/process/", "data/pipelines/", "services/api/", "uis/backoffice/", "docs/rag/"],
+  },
 ];

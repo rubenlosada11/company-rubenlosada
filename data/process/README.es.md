@@ -12,6 +12,12 @@ Esta carpeta contiene **datos procesados/intermedios** y/o artefactos derivados 
   transformación completa con controles de coherencia, huella de los datos y versión del código para la caché de
   Prefect (`transform`). Funciones puras sobre DataFrames: sin base de datos ni Prefect. Las usa
   [`data/pipelines/pipeline.py`](../pipelines/pipeline.py).
+- [`rag.py`](./rag.py) — **base de conocimiento RAG** (Hito 7): carga de los cuatro documentos fuente de
+  `docs/company-knowledge-base/`, chunking semántico, `embed()` (modelo de embeddings del gateway de 4Geeks) y
+  `setup()`, que indexa la colección Qdrant `trackflow_knowledge` de forma idempotente (IDs deterministas). Ejecución
+  desde la raíz: `uv run --project services/api --env-file services/api/.env python -m data.process.rag`.
+  [`rag_evaluation.py`](./rag_evaluation.py): Recall@k y efecto del umbral (funciones puras). Diseño:
+  [`docs/rag/rag-design.md`](../../docs/rag/rag-design.md).
 - [`sales_forecast/`](./sales_forecast/) — **funciones puras** del modelo de predicción de ventas (código, no datos):
   carga y validación del CSV (`dataset`), separación 8/2 años (`split`), features causales (`features`), predicción con
   un modelo ya entrenado (`forecast`), métricas (`metrics`), pliegues de validación cruzada temporal

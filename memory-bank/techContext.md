@@ -18,12 +18,12 @@ JS es autónomo, con su propio `package.json` y `package-lock.json`, y se opera 
 | `uis/backoffice/` | Hito 4. Aplicación interna (Next.js). |
 | `packages/shared/` | `@repo/shared-types`: tipos de dominio (`Carrier`, `Shipment`, `ReturnRequest`, `Client`) y utilidades TS puras. `dist/` está versionado. |
 | `packages/analisis-incidencias/` | Paquete Python (solo biblioteca estándar, `uv_build`, `src/`): carga, validación, métricas y exportación del CSV de incidencias de CX. Lo usan `scripts/analyze.py` y `services/api`. Contexto: `CONTEXT-incidencias.es.md`. Incluye `gestor.py`: valores, validación, transiciones y mapeos del gestor de incidencias (`CONTEXT-gestor-incidencias.es.md`), que usan la API y `scripts/seed_incidents.py`. |
-| `services/api/` | **FastAPI + Pydantic + TinyDB**, Python gestionado con **uv** (`pyproject.toml` + `uv.lock` propios), tests con `pytest`. Directorio de proveedores (`/suppliers`, contexto `CONTEXT-directorio.md`), analizador de incidencias (`/api/incidents`, contexto `CONTEXT-incidencias.es.md`), gestor de incidencias (también en `/api/incidents`; `docs/gestor-incidencias.md`) y autenticación JWT (`/auth`, `/users`, `/profiles`; `docs/autenticacion.md`), con recuperación y cambio de contraseña y emails por Resend (AUTH-03), e inventario del Hito 5 (`/inventory`, **SQLModel** sobre SQLite local; `docs/inventario.md`). |
-| `scripts/` | `analyze.py`: CLI del analizador de incidencias (+ `incidents-trackflow.csv` de prueba y `tests/`). `seed_incidents.py`: carga ese CSV en el gestor de incidencias (necesita el entorno de la API). `nightly_export.py`: proceso nocturno de telemetría (DEV-53; entorno de la API, registro en `job_runs`). `train_sales_forecast.py`: entrenamiento y evaluación del modelo de predicción de ventas (entorno de `data/pipelines/sales_forecast`). `evaluate_sales_forecast.py`: evaluación formal de ese modelo (validación cruzada temporal y curva de aprendizaje; mismo entorno). |
+| `services/api/` | **FastAPI + Pydantic + TinyDB**, Python gestionado con **uv** (`pyproject.toml` + `uv.lock` propios), tests con `pytest`. Directorio de proveedores (`/suppliers`, contexto `CONTEXT-directorio.md`), analizador de incidencias (`/api/incidents`, contexto `CONTEXT-incidencias.es.md`), gestor de incidencias (también en `/api/incidents`; `docs/gestor-incidencias.md`) y autenticación JWT (`/auth`, `/users`, `/profiles`; `docs/autenticacion.md`), con recuperación y cambio de contraseña y emails por Resend (AUTH-03), e inventario del Hito 5 (`/inventory`, **SQLModel** sobre SQLite local; `docs/inventario.md`), y la base de conocimiento RAG del Hito 7 (`POST /knowledge/query`, que llama a `query()` de `data/pipelines/rag.py`; `docs/rag/rag-design.md`). |
+| `scripts/` | `analyze.py`: CLI del analizador de incidencias (+ `incidents-trackflow.csv` de prueba y `tests/`). `seed_incidents.py`: carga ese CSV en el gestor de incidencias (necesita el entorno de la API). `nightly_export.py`: proceso nocturno de telemetría (DEV-53; entorno de la API, registro en `job_runs`). `train_sales_forecast.py`: entrenamiento y evaluación del modelo de predicción de ventas (entorno de `data/pipelines/sales_forecast`). `evaluate_sales_forecast.py`: evaluación formal de ese modelo (validación cruzada temporal y curva de aprendizaje; mismo entorno). `evaluate_rag.py`: Recall@3 del RAG (entorno de la API, necesita Qdrant y el gateway). |
 | `agents/`, `skills/`, `mcps/`, `workflows/`, `infra/`, `internal/`, `shared/` | Solo README/plantillas (`agents/_template`, `skills/_template`). |
-| `data/` | Pipelines de datos con Prefect 3: `data/pipelines/pipeline.py` (punto de entrada) y `weekly_performance/`; transformaciones puras en `data/process/`; `data/raw/` y `data/eval/` con salidas de ejecución ignoradas en git (incluidos los `telemetry_YYYY-MM-DD.csv` del proceso nocturno). Modelo de predicción de ventas: proyecto uv propio en `data/pipelines/sales_forecast/` (sin Prefect), funciones puras en `data/process/sales_forecast/` (incluidas `cross_validation` y `evaluation`), dataset versionado `data/raw/trackflow_sales.csv` y resultados versionados en `data/eval/sales_forecast/` (y `data/eval/evaluation_report.md`, `data/eval/learning_curve.png`, `data/eval/sales_forecast/evaluation/` de la evaluación formal). |
-| `tests/` | Tests transversales de la raíz: `tests/pipelines/test_pipeline.py` (unitarios de las tasks de KPI del Hito 6; entorno de `services/api`) `tests/pipelines/test_sales_forecast.py` y `tests/pipelines/test_sales_forecast_evaluation.py` (modelo de predicción de ventas y su evaluación; entorno de `data/pipelines/sales_forecast`, se omiten con el de la API). Sin `__init__.py`. |
-| `docs/` | `hitos.md` (registro de hitos), `ARCHITECTURE_PROPOSAL.md` (propuesta de backend; no es un hito) + READMEs. |
+| `data/` | Pipelines de datos con Prefect 3: `data/pipelines/pipeline.py` (punto de entrada) y `weekly_performance/`; transformaciones puras en `data/process/`; `data/raw/` y `data/eval/` con salidas de ejecución ignoradas en git (incluidos los `telemetry_YYYY-MM-DD.csv` del proceso nocturno). Modelo de predicción de ventas: proyecto uv propio en `data/pipelines/sales_forecast/` (sin Prefect), funciones puras en `data/process/sales_forecast/` (incluidas `cross_validation` y `evaluation`), dataset versionado `data/raw/trackflow_sales.csv` y resultados versionados en `data/eval/sales_forecast/` (y `data/eval/evaluation_report.md`, `data/eval/learning_curve.png`, `data/eval/sales_forecast/evaluation/` de la evaluación formal). RAG (Hito 7): `data/process/rag.py` (corpus, chunking, `embed`, `setup`), `data/process/rag_evaluation.py`, `data/pipelines/rag.py` (`retrieve`, `generate_answer`, `query`) y en `data/eval/` `test-queries.json`, `rag-threshold-queries.json` y `rag/retrieval_eval.json` (versionados). |
+| `tests/` | Tests transversales de la raíz: `tests/pipelines/test_pipeline.py` (unitarios de las tasks de KPI del Hito 6; entorno de `services/api`) `tests/pipelines/test_sales_forecast.py` y `tests/pipelines/test_sales_forecast_evaluation.py` (modelo de predicción de ventas y su evaluación; entorno de `data/pipelines/sales_forecast`, se omiten con el de la API), `tests/pipelines/test_rag.py` (RAG del Hito 7; entorno de `services/api`, se omite sin `qdrant_client`). Sin `__init__.py`. |
+| `docs/` | `hitos.md` (registro de hitos), `ARCHITECTURE_PROPOSAL.md` (propuesta de backend; no es un hito), `rag/rag-design.md` (Hito 7) y `company-knowledge-base/` (corpus del RAG: `trackflow/` con los 4 documentos fuente, copia literal del syllabus, y el BRIEFING general, que no se indexa) + READMEs. |
 | `memory-bank/`, `AGENTS.md`, `.agents/` | Infraestructura para agentes (Hito 4). |
 
 **Docker (2026-11-02, rama `feature/infra-40-docker-monorepo`):** `uis/Dockerfile` + `uis/start.sh` (contenedor
@@ -53,7 +53,8 @@ El `.gitignore` raíz contiene `node_modules/`, los cachés de Python (`__pycach
   `libpass[bcrypt]` 1.9.3 (módulo `passlib`, bcrypt 5.0), **SQLModel 0.0.48** (SQLAlchemy 2.1.6; inventario, Hito 5),
   **psycopg[binary] 3.3.6** (driver de PostgreSQL/Supabase), **pandas 3.1.1** (+ numpy 2.5; reporte de telemetría)
   **Celery 5.7.0** (kombu 5.7.0) + **redis-py 8.1.0** + **Flower 2.2.0** (tareas asíncronas, DEV-55; Redis 8.10.3 en
-  Docker) y el paquete local `analisis-incidencias` (editable,
+  Docker), **qdrant-client 1.20.0** + **openai 3.65.0** (RAG del Hito 7: Qdrant REST y gateway LLM de 4Geeks compatible
+  con OpenAI; `openai` 3 usa `httpx2`) y el paquete local `analisis-incidencias` (editable,
   `[tool.uv.sources]`); desarrollo: pytest 9 + `httpx2` (Starlette 1.7 marca obsoleto `httpx` en `TestClient`) +
   `pytest-cov` 7.1 (cobertura; `[tool.coverage.run] source = ["app"]`).
 - **Tests JS:** solo en `uis/backoffice`: Jest 30 + `@types/jest` (dev), `jest.config.mjs` con `next/jest` (SWC y alias
@@ -83,6 +84,7 @@ El `.gitignore` raíz contiene `node_modules/`, los cachés de Python (`__pycach
 | `uis/website` | **3001** | fijado en los scripts (`-p 3001`) |
 | `uis/backoffice` | **3002** | fijado en los scripts (`-p 3002`) |
 | `uis/landing` | 8080 | `npx serve` |
+| Qdrant (Docker, `docker compose up -d qdrant`) | **6333** | Solo `127.0.0.1`, REST; `QDRANT_PORT` en el `.env` raíz |
 
 Se fijan puertos distintos para poder arrancar `website` y `backoffice` a la vez (validación y capturas).
 
@@ -182,6 +184,17 @@ Modelo de predicción de ventas (**desde la raíz**; entorno uv propio, `data/pi
 | Evaluación formal: validación cruzada temporal, curva de aprendizaje y resultados de `data/eval/evaluation_report.md` (~20 s, determinista) | `uv run --project data/pipelines/sales_forecast python scripts/evaluate_sales_forecast.py` |
 | Tests de la evaluación | `uv run --project data/pipelines/sales_forecast python -m pytest tests/pipelines/test_sales_forecast_evaluation.py -v` |
 | Comprobar el lock | `uv lock --project data/pipelines/sales_forecast --check` |
+
+RAG del Hito 7 (**desde la raíz**; entorno de `services/api`; variables en `services/api/.env`, ver `.env.example`):
+
+| Acción | Comando |
+| --- | --- |
+| Levantar Qdrant | `docker compose up -d qdrant` |
+| Indexar (idempotente; `--recreate` solo al cambiar de modelo de embeddings) | `uv run --project services/api --env-file services/api/.env python -m data.process.rag` |
+| Recall@3 y umbral (escribe `data/eval/rag/retrieval_eval.json`) | `uv run --project services/api --env-file services/api/.env python scripts/evaluate_rag.py` |
+| Tests del pipeline (sin red) | `uv run --project services/api python -m pytest tests/pipelines/test_rag.py -v` |
+| Tests del endpoint (desde `services/api`) | `uv run pytest tests/test_knowledge.py` |
+| Indexar dentro de Docker | `docker compose exec -w /app backend python -m data.process.rag` |
 
 Analizador de incidencias (Python ≥ 3.11 del sistema, sin instalar nada):
 
@@ -696,6 +709,26 @@ Práctica sin hito, rama `feature/regression-model-evaluation` (2026-12-06). Inf
 | MAE como métrica principal; RMSE y su cociente como alarma | Error en euros por mes para Finanzas; el BRIEFING no define un coste asimétrico |
 | Resultados versionados (`data/eval/learning_curve.png`, `data/eval/sales_forecast/evaluation/`) | Entregable pequeño y determinista byte a byte |
 | Commits `Evaluación del modelo de regresión — …`, sin `Co-authored-by` (lo pide el enunciado), sin `docs/hitos.md` | Práctica sin hito |
+
+## Decisiones técnicas del Hito 7 — RAG y Base de Conocimiento
+
+Rama `feature/rag-knowledge-base` (2026-12-07). BRIEFING `CONTEXT-training-rag.md`; diseño `docs/rag/rag-design.md`.
+
+| Decisión | Motivo |
+| --- | --- |
+| Gateway LLM de 4Geeks `https://llm.4geeks.ai/v1` (compatible con OpenAI) con el SDK `openai`; variables `GEEKS_LLM_API_KEY`, `GEEKS_LLM_BASE_URL`, `RAG_EMBEDDING_MODEL`, `RAG_GENERATION_MODEL` | Lección oficial «Cómo obtener una API key de LLM en 4Geeks»; el SDK da errores tipados, timeout y reintentos |
+| Embeddings `madrid-spain/openrouter/perplexity/pplx-embed-v1-0.6b` (1024 dim, no normalizados, deterministas) | Único modelo de embeddings de la clave; separa bien relevante/ajeno (0,74/0,02) |
+| Generación `madrid-spain/openrouter/openai/gpt-6-luna`, `temperature=0.1` | Comparado con `deepseek-v4-flash` sobre el pipeline real: este calculó una cifra no documentada y atribuyó mal una aprobación; `glm-5.3-flash` (400) y `mimo-v2.5` (404) no funcionan |
+| `setup()` y `embed()` en `data/process/rag.py`; `retrieve`/`generate_answer`/`query` en `data/pipelines/rag.py`; `rank()` separado de `retrieve()` | Distribución del enunciado; `rank()` permite medir Recall@3 sin el umbral |
+| Chunking por estructura: encabezados → párrafos (= reglas con sus excepciones) → introducción «…:» unida a su lista; título delante; partición solo > 1.200 caracteres | Documentos de políticas breves; 14 chunks (3/5/3/3) |
+| Qdrant `qdrant/qdrant:v1.20.3` en `docker-compose.yml`, solo `127.0.0.1:6333`, volumen `qdrant-data`; colección `trackflow_knowledge`, coseno | Nombre del BRIEFING; Qdrant devuelve similitud (mayor = mejor), comprobado |
+| Idempotencia con UUIDv5 (empresa, documento, índice) + `content_hash`/`embedding_model` en el payload; borra los chunks sobrantes de TrackFlow | No vacía la colección al reindexar y no re-vectoriza (ni gasta presupuesto) lo que no cambia |
+| `min_score = 0.40` calibrado con `data/eval/rag-threshold-queries.json` (dominio 0,511–0,667; ajenas ≤ 0,217) | Distinto del conjunto de evaluación; solo válido para este modelo |
+| Sin contexto: `NO_CONTEXT_ANSWER` sin llamar al LLM | Nunca inventar; ahorra la llamada |
+| Endpoint con `get_current_user`, solo `{answer}`, importación perezosa como `app/reporting/runner.py`; errores del RAG → 503 genérico | Herramienta interna; la imagen de producción no lleva `data/` |
+| La API de Docker monta `data/` y `docs/company-knowledge-base/` en solo lectura; `docker-compose.prod.yml` sin cambios | Desarrollo; producción fuera del alcance |
+| Interfaz en el backoffice (`/conocimiento`), sin modo oscuro | El backoffice no tiene sistema de temas |
+| Commits `Hito 7 — …` escalonados, sin `Co-authored-by` (lo prohíbe el enunciado); PR con el título oficial `feat: rag knowledge base` | Convención del repo y del enunciado |
 
 ## Restricciones y cosas que el agente NO debe cambiar unilateralmente
 

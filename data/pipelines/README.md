@@ -11,6 +11,13 @@ Each subfolder or file under `data/pipelines/` should represent **one pipeline o
 
 ## Current pipelines
 
+### RAG knowledge base — retrieval and generation (Milestone 7)
+
+[`rag.py`](./rag.py): `retrieve()` (Qdrant search + similarity threshold), `generate_answer()` (sales-voice prompt +
+4Geeks generation model) and `query()` = `retrieve()` + `generate_answer()`, used by `POST /knowledge/query`. Corpus
+preparation, `embed()` and indexing live in [`../process/rag.py`](../process/rag.py). Design (in Spanish):
+[`docs/rag/rag-design.md`](../../docs/rag/rag-design.md).
+
 - **Weekly warehouse/client performance report (Prefect 3)** — entry point [`pipeline.py`](./pipeline.py): a main
   flow that coordinates extraction, transformation (one task per KPI) and load subflows (Milestone 6), I/O stages in [`weekly_performance/`](./weekly_performance/), pure transformations in
   [`../process/weekly_performance/`](../process/weekly_performance/). `telemetry_events` (read only) →

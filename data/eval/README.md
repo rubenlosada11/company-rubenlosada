@@ -14,6 +14,11 @@ This folder is for **evaluation and validation**: evaluation datasets, golden se
 
 ## Versioned results
 
+- [`test-queries.json`](./test-queries.json) — RAG evaluation set (Milestone 7): 16 account-manager questions covering
+  the four source documents, each with its expected chunk. [`rag-threshold-queries.json`](./rag-threshold-queries.json):
+  separate questions used to calibrate `min_score`. [`rag/retrieval_eval.json`](./rag/retrieval_eval.json): output of
+  `scripts/evaluate_rag.py` (Recall@3 = 1.000, 16/16).
+
 - `sales_forecast/` — sales forecasting model results (`scripts/train_sales_forecast.py`): `metrics.json`,
   `predictions.csv`, `cv_results.csv` and `figures/`. Committed on purpose: they are the experiment's deliverable, small
   and deterministic (a new run produces the same bytes). Report (in Spanish):

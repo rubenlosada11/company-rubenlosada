@@ -1,11 +1,13 @@
-# Docker Compose de DESARROLLO: website + backoffice (contenedor "interfaces"), API FastAPI ("backend") y tareas
-# asíncronas (DEV-55): Redis (broker y resultados), worker de Celery y Flower (monitorización).
+# Docker Compose de DESARROLLO: website + backoffice (contenedor "interfaces"), API FastAPI ("backend"), tareas
+# asíncronas (DEV-55): Redis (broker y resultados), worker de Celery y Flower (monitorización), y Qdrant, la base
+# vectorial del RAG (Hito 7).
 #
 #   Copy-Item .env.example .env      (la primera vez; rellena SECRET_KEY y FLOWER_BASIC_AUTH)
 #   docker compose up --build
 #
 # Website http://localhost:3000 · Backoffice http://localhost:3001 · API http://localhost:8000 · Flower
-# http://localhost:5555 · Redis localhost:6379 (puertos en .env; todo publicado solo en 127.0.0.1).
+# http://localhost:5555 · Redis localhost:6379 · Qdrant http://localhost:6333 (puertos en .env; todo publicado solo en
+# 127.0.0.1). Solo Qdrant: docker compose up -d qdrant
 # Producción: docker-compose.prod.yml (sin tareas asíncronas todavía). Guía completa: docs/docker.md y
 # docs/async-tasks.md.
 name: trackflow
@@ -34,6 +36,8 @@ services:
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:${BACKOFFICE_PORT:-3001}}
       # Productor: encola en el mismo Redis que lee el worker.
       REDIS_URL: *redis-url
+      # Base vectorial del RAG (Hito 7) dentro de la red de Docker. Fuera de Docker: QDRANT_URL de services/api/.env.
+      QDRANT_URL: http://qdrant:6333
     ports:
       # Solo en 127.0.0.1: la API no queda expuesta a la red local.
       - "127.0.0.1:${API_PORT:-8000}:8000"
@@ -41,6 +45,10 @@ services:
       # Código y datos locales (services/api/db) del host: los mismos que sin Docker.
       - ./services/api:/app/services/api
       - ./packages/analisis-incidencias:/app/packages/analisis-incidencias:ro
+      # RAG (Hito 7): POST /knowledge/query importa query() de data/pipelines/rag.py, y la indexación
+      # (`docker compose exec -w /app backend python -m data.process.rag`) lee docs/company-knowledge-base/. Solo lectura.
+      - ./data:/app/data:ro
+      - ./docs/company-knowledge-base:/app/docs/company-knowledge-base:ro
     depends_on:
       redis:
         condition: service_healthy
@@ -198,6 +206,30 @@ services:
       retries: 3
       start_period: 15s
 
+  # --- Base de conocimiento RAG (Hito 7, docs/rag/rag-design.md) ----------------------------------------------------
+  qdrant:
+    # Imagen oficial, versión fijada (la misma serie 1.20 que qdrant-client en services/api/uv.lock).
+    image: qdrant/qdrant:v1.20.3
+    environment:
+      # Sin telemetría anónima hacia Qdrant: el servicio es local.
+      QDRANT__TELEMETRY_DISABLED: "true"
+    ports:
+      # Solo la API REST y solo en 127.0.0.1 (para `setup()` y la API arrancadas fuera de Docker). El gRPC (6334) no
+      # se publica: el código usa REST. El panel web (/dashboard) queda igualmente limitado a este equipo.
+      - "127.0.0.1:${QDRANT_PORT:-6333}:6333"
+    volumes:
+      # Colecciones y vectores persistentes: sobreviven a `docker compose down` (no a `down -v`).
+      - qdrant-data:/qdrant/storage
+    networks:
+      - trackflow-net
+    healthcheck:
+      # La imagen no trae curl ni wget: se comprueba que el puerto REST acepta conexiones con bash.
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
 networks:
   trackflow-net:
     name: trackflow-net
@@ -205,3 +237,5 @@ networks:
 volumes:
   # Persistencia de Redis (AOF): mensajes pendientes y resultados sobreviven a `docker compose restart redis`.
   redis-data:
+  # Persistencia de Qdrant (colección trackflow_knowledge).
+  qdrant-data:

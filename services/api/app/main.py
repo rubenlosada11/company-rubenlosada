@@ -16,6 +16,7 @@ from app.routes import (
     incident_manager,
     incidents,
     inventory,
+    knowledge,
     profiles,
     reporting,
     suppliers,
@@ -71,7 +72,7 @@ app = FastAPI(
         "Directorio de proveedores de TrackFlow (USA + Spain), analizador de incidencias de CX, gestor de "
         "incidencias, inventario unificado de los almacenes de Los Ángeles y Zaragoza (`/inventory`), telemetría "
         "(`/telemetry`) y reporte semanal de desempeño por almacén y cliente (`/reporting`), cuyo cálculo se encola "
-        "en un worker de Celery y se consulta en `/tasks`. "
+        "en un worker de Celery y se consulta en `/tasks`, y base de conocimiento comercial con RAG (`/knowledge`). "
         "Autenticación con Bearer JWT: `POST /auth/login` (o el botón «Authorize»)."
     ),
     version="0.1.0",
@@ -119,6 +120,7 @@ app.include_router(inventory.router)
 app.include_router(telemetry.router)
 app.include_router(reporting.router)
 app.include_router(tasks.router)
+app.include_router(knowledge.router)
 
 
 # Errores que no gestiona ningún router (ver `app/errors.py`): 422 sin los valores recibidos y, como último recurso

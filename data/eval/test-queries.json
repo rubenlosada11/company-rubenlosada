@@ -1,0 +1,87 @@
+{
+  "description": "Conjunto de evaluación del retrieval del RAG de TrackFlow (Hito 7, CONTEXT-training-rag.md §5). Preguntas en la voz de un account manager; cada una indica el chunk que debe aparecer entre los 3 primeros (source_document + chunk_index de data/process/rag.py) y un fragmento literal del documento fuente que ese chunk debe contener, para detectar si un cambio de chunking desplaza los índices. Se fijó antes de medir y no se ajusta para mejorar la métrica.",
+  "collection": "trackflow_knowledge",
+  "k": 3,
+  "queries": [
+    {
+      "id": "q01",
+      "question": "¿Cuál es la ventana de devolución estándar?",
+      "relevant": [{ "source_document": "returns-policy", "chunk_index": 1, "must_contain": "30 días desde la entrega" }]
+    },
+    {
+      "id": "q02",
+      "question": "¿Qué transportista cubre mejor Aragón rural?",
+      "relevant": [{ "source_document": "carrier-coverage", "chunk_index": 1, "must_contain": "SEUR: mejor cobertura en zonas rurales de Aragón" }]
+    },
+    {
+      "id": "q03",
+      "question": "Un cliente pregunta si podemos garantizarle los plazos de entrega durante Black Friday, ¿qué le digo?",
+      "relevant": [{ "source_document": "sla-delivery", "chunk_index": 2, "must_contain": "Black Friday" }]
+    },
+    {
+      "id": "q04",
+      "question": "¿Cuánto tarda un envío estándar dentro del mismo país?",
+      "relevant": [{ "source_document": "sla-delivery", "chunk_index": 0, "must_contain": "3 a 5 días hábiles" }]
+    },
+    {
+      "id": "q05",
+      "question": "¿Qué compensación recibe la marca si no cumplimos el porcentaje de entregas a tiempo?",
+      "relevant": [{ "source_document": "sla-delivery", "chunk_index": 1, "must_contain": "compensación del 5%" }]
+    },
+    {
+      "id": "q06",
+      "question": "¿Quién paga el envío de vuelta cuando un cliente final devuelve un producto?",
+      "relevant": [{ "source_document": "returns-policy", "chunk_index": 2, "must_contain": "lo asume la marca" }]
+    },
+    {
+      "id": "q07",
+      "question": "Si un comprador de Estados Unidos devuelve el pedido desde España, ¿la devolución se tramita sola?",
+      "relevant": [{ "source_document": "returns-policy", "chunk_index": 3, "must_contain": "gestión manual" }]
+    },
+    {
+      "id": "q08",
+      "question": "¿Cuánto cuesta el metro cúbico de almacenamiento en Zaragoza?",
+      "relevant": [{ "source_document": "storage-pricing", "chunk_index": 0, "must_contain": "16 EUR por metro cúbico" }]
+    },
+    {
+      "id": "q09",
+      "question": "¿Qué le cobramos a una marca por el stock que lleva más de seis meses sin moverse?",
+      "relevant": [{ "source_document": "storage-pricing", "chunk_index": 0, "must_contain": "150%" }]
+    },
+    {
+      "id": "q10",
+      "question": "Un cliente con mucho volumen me pide un descuento en el almacenamiento, ¿se lo puedo ofrecer?",
+      "relevant": [{ "source_document": "storage-pricing", "chunk_index": 2, "must_contain": "Miguel Torres" }]
+    },
+    {
+      "id": "q11",
+      "question": "¿Con qué transportista salen los envíos internacionales desde Los Ángeles?",
+      "relevant": [{ "source_document": "carrier-coverage", "chunk_index": 0, "must_contain": "DHL: única opción" }]
+    },
+    {
+      "id": "q12",
+      "question": "¿Puedo elegir yo el transportista para los envíos de una cuenta?",
+      "relevant": [{ "source_document": "carrier-coverage", "chunk_index": 2, "must_contain": "Carlos Vega" }]
+    },
+    {
+      "id": "q13",
+      "question": "¿Cómo funciona el proceso de devolución paso a paso?",
+      "relevant": [{ "source_document": "returns-policy", "chunk_index": 0, "must_contain": "portal de la marca" }]
+    },
+    {
+      "id": "q14",
+      "question": "¿Una marca puede pedirnos un informe de antigüedad de su inventario?",
+      "relevant": [{ "source_document": "storage-pricing", "chunk_index": 1, "must_contain": "reporte de antigüedad de inventario" }]
+    },
+    {
+      "id": "q15",
+      "question": "¿En las Rebajas de enero se mantienen los plazos de entrega en España?",
+      "relevant": [{ "source_document": "sla-delivery", "chunk_index": 2, "must_contain": "Rebajas de enero" }]
+    },
+    {
+      "id": "q16",
+      "question": "¿TrackFlow revende por su cuenta los productos devueltos?",
+      "relevant": [{ "source_document": "returns-policy", "chunk_index": 4, "must_contain": "no reacondiciona ni revende" }]
+    }
+  ]
+}

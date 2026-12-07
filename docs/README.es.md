@@ -34,6 +34,10 @@ Esta carpeta contiene la **documentación transversal** del monorepo: guías de 
   Semanal de Desempeño por Almacén y Cliente: diseño (trazabilidad KPI → evento, semana ISO, idempotencia, registro
   de ejecuciones e implementación con Prefect 3: flows, tasks, reintentos, caché y fallos parciales) y operación
   (comandos, `cron`, endpoints `/reporting`, verificación).
+- [`rag/rag-design.md`](./rag/rag-design.md) — **base de conocimiento RAG** (Hito 7): arquitectura (`setup`,
+  `embed`, `retrieve`, `generate_answer`, `query`), corpus de `company-knowledge-base/`, chunking semántico, modelos de
+  4Geeks, Qdrant (`trackflow_knowledge`, coseno, idempotencia), umbral, Recall@3, `POST /knowledge/query`, interfaz
+  `/conocimiento`, tests y configuración.
 - [`telemetry/nightly-export.md`](./telemetry/nightly-export.md) — proceso nocturno de telemetría (DEV-53): script
   independiente de la API que exporta el día a CSV y lanza el pipeline en un subprocess, tabla `job_runs` (máquina de
   estados, candado atómico con índice único parcial, idempotencia por fecha), `cron`, logs, pruebas y limitaciones.

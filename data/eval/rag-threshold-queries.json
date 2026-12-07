@@ -1,0 +1,31 @@
+{
+  "description": "Preguntas de calibración del umbral min_score del RAG de TrackFlow (Hito 7). Distintas de test-queries.json: el umbral se elige aquí y Recall@3 se mide allí. in_domain: respuesta documentada (chunk esperado). out_of_domain: ajenas a TrackFlow; ningún chunk debería superar el umbral. undocumented: del negocio pero sin respuesta en el corpus; pueden recuperar chunks cercanos, y entonces es el prompt el que obliga a decir que falta información.",
+  "in_domain": [
+    { "question": "¿En cuántos días hábiles llega un envío internacional entre Estados Unidos y España?", "source_document": "sla-delivery", "chunk_index": 0 },
+    { "question": "¿Qué porcentaje de entregas a tiempo garantiza el contrato estándar?", "source_document": "sla-delivery", "chunk_index": 1 },
+    { "question": "¿Cuánto pueden alargarse las entregas en Navidad?", "source_document": "sla-delivery", "chunk_index": 2 },
+    { "question": "¿Cuántos días tiene el cliente final para devolver un producto?", "source_document": "returns-policy", "chunk_index": 1 },
+    { "question": "Si el paquete llegó dañado por culpa nuestra, ¿quién paga la devolución?", "source_document": "returns-policy", "chunk_index": 2 },
+    { "question": "¿Qué transportista es más barato para paquetes de menos de 2 kg en España?", "source_document": "carrier-coverage", "chunk_index": 1 },
+    { "question": "¿Qué transportista conviene para paquetes pesados en Estados Unidos?", "source_document": "carrier-coverage", "chunk_index": 0 },
+    { "question": "¿Cobramos almacenamiento el primer mes de un producto nuevo?", "source_document": "storage-pricing", "chunk_index": 0 }
+  ],
+  "out_of_domain": [
+    "¿Cuál es la receta de la paella valenciana?",
+    "¿Quién ganó el Mundial de fútbol de 2010?",
+    "Escribe un poema sobre el mar",
+    "¿Cómo se calcula la derivada de un logaritmo?",
+    "¿Qué tiempo hará mañana en Madrid?",
+    "Recomiéndame una serie para ver este fin de semana",
+    "¿Cuál es la capital de Australia?",
+    "¿Cómo instalo Python en Windows?"
+  ],
+  "undocumented": [
+    "¿Ofrecéis seguro de mercancía para los envíos?",
+    "¿Cuánto cuesta el picking y packing por pedido?",
+    "¿Tenéis almacén en Francia?",
+    "¿Cuál es el precio de un envío express en Los Ángeles?",
+    "¿Qué certificaciones de calidad tiene TrackFlow?",
+    "¿Cuál es el horario del almacén de Zaragoza?"
+  ]
+}

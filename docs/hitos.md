@@ -57,3 +57,12 @@ negocio completo en [`CONTEXT.es.md`](../CONTEXT.es.md) y [`CONTEXT-trackflow.es
 | Demo pública | — (API solo en local) |
 | Detalle | [`data/pipelines/PIPELINE_DESIGN.md`](../data/pipelines/PIPELINE_DESIGN.md#19-hito-6--subflows-tests-unitarios-y-dashboard-de-negocio) (§19), [`docs/reporting/weekly-performance-pipeline.md`](./reporting/weekly-performance-pipeline.md) y [`uis/backoffice/README.md`](../uis/backoffice/README.md#qué-muestra-la-ruta-reporting) |
 
+## Hito 7 — RAG y Base de Conocimiento
+
+| | |
+| --- | --- |
+| Carpeta | [`data/process/rag.py`](../data/process/rag.py), [`data/pipelines/rag.py`](../data/pipelines/rag.py), [`services/api/`](../services/api/) (`/knowledge`), [`uis/backoffice/`](../uis/backoffice/) (`/conocimiento`), [`tests/pipelines/test_rag.py`](../tests/pipelines/test_rag.py) y [`docs/company-knowledge-base/`](./company-knowledge-base/) |
+| Descripción | Asistente para el equipo Comercial (BRIEFING [`CONTEXT-training-rag.md`](../CONTEXT-training-rag.md)) que responde con la voz de un vendedor de TrackFlow a partir de cuatro documentos internos (SLA de entrega, devoluciones, transportistas y tarifas de almacenamiento). RAG modular sin frameworks de orquestación: chunking semántico (14 chunks), embeddings y generación con dos modelos distintos del gateway LLM de 4Geeks, Qdrant (`trackflow_knowledge`, coseno, indexación idempotente), umbral de similitud con respuesta honesta sin contexto, `POST /knowledge/query` (solo `{answer}`) e interfaz en el backoffice. Recall@3 = 1,000 en 16 preguntas de evaluación. |
+| Demo pública | — (API solo en local) |
+| Detalle | [`docs/rag/rag-design.md`](./rag/rag-design.md) |
+

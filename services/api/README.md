@@ -527,6 +527,22 @@ uv run --env-file .env celery -A app.celery_app worker --pool=solo --loglevel=IN
   PostgreSQL real: `TASKS_TEST_DATABASE_URL`. Extremo a extremo con Docker: `ASYNC_E2E_*` (ver
   `tests/tasks/test_e2e_docker.py`).
 
+## Base de conocimiento RAG (Hito 7)
+
+`POST /knowledge/query` (router [`app/routes/knowledge.py`](./app/routes/knowledge.py), con login) recibe
+`{"question": "..."}` y devuelve solo `{"answer": "..."}`: el texto que redacta el modelo de generación a partir de la
+documentación comercial recuperada en Qdrant. El router no recupera ni genera: llama a `query()` de
+[`data/pipelines/rag.py`](../../data/pipelines/rag.py) (importación perezosa; sin `data/` en el despliegue, 503).
+Errores: 422 (pregunta vacía, > 1.000 caracteres o campos extra), 401 y 503 sin detalles internos (Qdrant o gateway
+caídos, configuración ausente).
+
+- **Configuración** (`.env.example`): `GEEKS_LLM_API_KEY` (secreta), `GEEKS_LLM_BASE_URL`, `RAG_EMBEDDING_MODEL`,
+  `RAG_GENERATION_MODEL` (distintos), `QDRANT_URL` y `QDRANT_API_KEY` (opcional). Sin ellas la API arranca igual.
+- **Qdrant:** `docker compose up -d qdrant` desde la raíz (solo en `127.0.0.1:6333`).
+- **Indexación** (desde la raíz): `uv run --project services/api --env-file services/api/.env python -m data.process.rag`.
+- **Tests:** `uv run pytest tests/test_knowledge.py` (pipeline simulado). Diseño completo:
+  [`docs/rag/rag-design.md`](../../docs/rag/rag-design.md).
+
 ## Procesos en segundo plano (job runner)
 
 [`app/jobs/job_runner.py`](./app/jobs/job_runner.py) registra las ejecuciones de los procesos en segundo plano en la
@@ -677,6 +693,7 @@ services/api/
 │       ├── incidents.py  # /api/incidents (analizador: /analyze y /results/export)
 │       ├── incident_manager.py  # /api/incidents (gestor: alta, listado, detalle, estado y resumen)
 │       ├── inventory.py  # /inventory (SKUs y movimientos de stock)
+│       ├── knowledge.py  # /knowledge (RAG: llama a query() de data/pipelines/rag.py)
 │       ├── telemetry.py  # /telemetry (recepción de eventos y reporte técnico)
 │       └── reporting.py  # /reporting (reporte semanal y ejecuciones del pipeline)
 ├── migrations/           # SQL versionado para PostgreSQL/Supabase (telemetría, reporting y job_runs)

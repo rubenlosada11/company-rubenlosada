@@ -14,6 +14,14 @@ Esta carpeta está orientada a **evaluación y validación**: datasets de evalua
 
 ## Resultados versionados
 
+- [`test-queries.json`](./test-queries.json) — **conjunto de evaluación del RAG** (Hito 7): 16 preguntas de account
+  manager que cubren los cuatro documentos fuente, cada una con su chunk esperado (`source_document` + `chunk_index`) y
+  un fragmento literal que debe contener. [`rag-threshold-queries.json`](./rag-threshold-queries.json): preguntas
+  distintas para calibrar el umbral `min_score` (del dominio, ajenas y sin respuesta documentada).
+  [`rag/retrieval_eval.json`](./rag/retrieval_eval.json): resultado de `scripts/evaluate_rag.py` (Recall@3 = 1,000,
+  16/16). Depende del gateway de embeddings, así que las puntuaciones pueden variar en milésimas entre ejecuciones.
+  Diseño: [`docs/rag/rag-design.md`](../../docs/rag/rag-design.md).
+
 - `sales_forecast/` — resultados del modelo de predicción de ventas (`scripts/train_sales_forecast.py`):
   `metrics.json` (split, hiperparámetros, métricas de prueba, PSI, Gini, K², referencias sin modelo y cifras del EDA),
   `predictions.csv` (los 24 meses de prueba: real, predicción, intervalos y referencias), `cv_results.csv` (validación

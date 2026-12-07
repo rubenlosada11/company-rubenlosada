@@ -37,6 +37,12 @@ each run in the `job_runs` table (per-date idempotency and an atomic PostgreSQL 
 `uv run --project services/api --env-file services/api/.env python scripts/nightly_export.py`. Details in the Spanish
 version and in [`docs/telemetry/nightly-export.md`](../docs/telemetry/nightly-export.md).
 
+## RAG evaluation (Milestone 7)
+
+[`evaluate_rag.py`](./evaluate_rag.py) measures Recall@3 on [`data/eval/test-queries.json`](../data/eval/test-queries.json)
+(ranking before the threshold, and threshold impact separately). Needs Qdrant and the embeddings gateway:
+`uv run --project services/api --env-file services/api/.env python scripts/evaluate_rag.py`.
+
 ## Sales forecasting model
 
 [`train_sales_forecast.py`](./train_sales_forecast.py) trains and evaluates the Random Forest that forecasts TrackFlow's
