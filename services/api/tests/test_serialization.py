@@ -35,6 +35,7 @@ from app.routes import (
     incident_manager,
     incidents,
     inventory,
+    knowledge,
     profiles,
     reporting,
     suppliers,
@@ -71,7 +72,19 @@ NO_JSON_BODY = {
     ("GET", "/api/incidents/results/export"),
 }
 
-ROUTERS = [auth, users, profiles, suppliers, incidents, incident_manager, inventory, telemetry, reporting, tasks]
+ROUTERS = [
+    auth,
+    users,
+    profiles,
+    suppliers,
+    incidents,
+    incident_manager,
+    inventory,
+    telemetry,
+    reporting,
+    tasks,
+    knowledge,
+]
 
 
 def all_keys(value) -> set[str]:
@@ -116,8 +129,9 @@ def test_route_inventory_matches_the_registered_app():
     }
     assert declared == published
     # 33 de la auditoría + `POST /telemetry/events` (captura de telemetría) + `GET /telemetry/report` (reporte) + las 3
-    # de `/reporting` (pipeline de desempeño semanal) + las 2 de `/tasks` (tareas asíncronas, DEV-55).
-    assert len(declared) == 40
+    # de `/reporting` (pipeline de desempeño semanal) + las 2 de `/tasks` (tareas asíncronas, DEV-55) +
+    # `POST /knowledge/query` (RAG, Hito 7).
+    assert len(declared) == 41
 
 
 @pytest.mark.parametrize("route", application_routes(), ids=lambda route: f"{sorted(route.methods)[0]} {route.path}")
