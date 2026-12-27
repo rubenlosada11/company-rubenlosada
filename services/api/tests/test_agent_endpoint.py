@@ -3,20 +3,22 @@
 El grafo es el real; el módulo RAG, el doble de `test_agent.py`.
 """
 
+import httpx2
 import pytest
 from app.agent import service, trace_store
-from app.agent.service import SupportAgent
+from app.agent.operational_api import OperationalApi
 from app.main import app
 from app.routes import agent as agent_routes
 from fastapi.testclient import TestClient
 
-from tests.test_agent import CHUNK, QUESTION, FakeRag
+from tests.test_agent import CHUNK, DOCUMENTATION, INCIDENT_7, QUESTION, FakeRag, make_agent, plan
+from tests.test_agent_tools import failing
 
 
 @pytest.fixture
 def use_rag(monkeypatch):
-    def _use(rag):
-        monkeypatch.setattr(service, "_agent", SupportAgent(rag))
+    def _use(rag, decision=DOCUMENTATION, api=None):
+        monkeypatch.setattr(service, "_agent", make_agent(rag, decision, api))
         return rag
 
     return _use
@@ -34,9 +36,33 @@ def test_answer_comes_from_the_graph_and_its_trace_is_available(client, use_rag)
         "trace_id": trace["trace_id"],
         "trace_stored": True,
     }
-    assert [node["node"] for node in trace["nodes"]] == ["receive_question", "retrieve_context", "generate_response"]
+    assert [node["node"] for node in trace["nodes"]] == [
+        "receive_question",
+        "select_sources",
+        "retrieve_context",
+        "generate_response",
+    ]
     assert rag.calls == [("retrieve", QUESTION), ("generate_answer", QUESTION, [CHUNK])]
     assert CHUNK["text"] not in res.text and "score" not in res.text
+
+
+def test_the_tools_use_the_token_of_the_request(anon_client, client, use_rag):
+    """El agente llama a la API real con el token de la petición: el cliente que usa no tiene ninguno propio."""
+    created = client.post(
+        "/api/incidents",
+        json={"title": "T", "description": "D", "category": "other", "origin": "internal", "branch": "central"},
+    ).json()
+    use_rag(FakeRag(), plan(incidents=[{"incident_id": created["id"]}]), OperationalApi(anon_client))
+    res = client.post("/agent/query", json={"question": "¿Cómo va?"})
+    assert (res.status_code, res.json()["status"]) == (200, "answered")
+    assert f"La incidencia {created['id']} está **abierta**." in res.json()["answer"]
+
+
+def test_a_source_that_is_down_is_a_200_that_says_so(client, use_rag):
+    use_rag(FakeRag(), INCIDENT_7, failing(httpx2.ConnectError))
+    res = client.post("/agent/query", json={"question": "¿Cómo va la 7?"})
+    assert (res.status_code, res.json()["status"]) == (200, "unavailable")
+    assert res.json()["answer"].startswith("No he podido confirmar el estado de la incidencia 7")
 
 
 def test_no_context_is_a_valid_200_that_says_so(client, use_rag):
