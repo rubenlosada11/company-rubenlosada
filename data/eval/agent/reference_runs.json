@@ -1,0 +1,263 @@
+{
+  "recorded_at": "2026-12-27T12:31:18+00:00",
+  "langgraph": "1.3.6",
+  "runs": [
+    {
+      "case_id": "return-window",
+      "trace": {
+        "schema_version": 1,
+        "trace_id": "a8c840ec-5655-42a8-982e-75a26a215fd3",
+        "started_at": "2026-12-27T12:31:15.217+00:00",
+        "duration_ms": 1985.6,
+        "status": "answered",
+        "question": {
+          "sha256": "6bda3b58cc9ffbaa",
+          "chars": 121
+        },
+        "nodes": [
+          {
+            "step": 1,
+            "node": "receive_question",
+            "status": "ok",
+            "duration_ms": 0.4,
+            "output": {}
+          },
+          {
+            "step": 2,
+            "node": "retrieve_context",
+            "status": "ok",
+            "duration_ms": 1186.0,
+            "output": {
+              "chunks": 5
+            }
+          },
+          {
+            "step": 3,
+            "node": "generate_response",
+            "status": "ok",
+            "duration_ms": 794.7,
+            "output": {
+              "response_chars": 172
+            }
+          }
+        ],
+        "routing": [
+          {
+            "from": "receive_question",
+            "to": "retrieve_context"
+          },
+          {
+            "from": "retrieve_context",
+            "to": "generate_response"
+          }
+        ],
+        "retrieval": {
+          "chunks": 5,
+          "sources": [
+            {
+              "source_document": "returns-policy",
+              "chunk_index": 0,
+              "score": 0.6734
+            },
+            {
+              "source_document": "returns-policy",
+              "chunk_index": 1,
+              "score": 0.6554
+            },
+            {
+              "source_document": "returns-policy",
+              "chunk_index": 4,
+              "score": 0.6134
+            },
+            {
+              "source_document": "returns-policy",
+              "chunk_index": 2,
+              "score": 0.6069
+            },
+            {
+              "source_document": "sla-delivery",
+              "chunk_index": 0,
+              "score": 0.5646
+            }
+          ]
+        },
+        "answer": "La ventana de devolución estándar es de 30 días desde la entrega, salvo que la marca haya configurado una ventana distinta en su contrato.\n\nFuente: Política de Devoluciones",
+        "error": null
+      }
+    },
+    {
+      "case_id": "sla-compensation",
+      "trace": {
+        "schema_version": 1,
+        "trace_id": "aaf4a58a-5d19-4991-b8aa-4f72ae1b7c43",
+        "started_at": "2026-12-27T12:31:17.297+00:00",
+        "duration_ms": 1196.5,
+        "status": "answered",
+        "question": {
+          "sha256": "82dc58e6083e4cdc",
+          "chars": 134
+        },
+        "nodes": [
+          {
+            "step": 1,
+            "node": "receive_question",
+            "status": "ok",
+            "duration_ms": 0.4,
+            "output": {}
+          },
+          {
+            "step": 2,
+            "node": "retrieve_context",
+            "status": "ok",
+            "duration_ms": 440.8,
+            "output": {
+              "chunks": 3
+            }
+          },
+          {
+            "step": 3,
+            "node": "generate_response",
+            "status": "ok",
+            "duration_ms": 753.8,
+            "output": {
+              "response_chars": 227
+            }
+          }
+        ],
+        "routing": [
+          {
+            "from": "receive_question",
+            "to": "retrieve_context"
+          },
+          {
+            "from": "retrieve_context",
+            "to": "generate_response"
+          }
+        ],
+        "retrieval": {
+          "chunks": 3,
+          "sources": [
+            {
+              "source_document": "sla-delivery",
+              "chunk_index": 1,
+              "score": 0.7177
+            },
+            {
+              "source_document": "sla-delivery",
+              "chunk_index": 2,
+              "score": 0.4609
+            },
+            {
+              "source_document": "sla-delivery",
+              "chunk_index": 0,
+              "score": 0.4193
+            }
+          ]
+        },
+        "answer": "Si un país queda por debajo del 90% de entregas a tiempo durante dos meses consecutivos, al cliente le corresponde una compensación del 5% sobre la tarifa mensual de ese país, según el contrato estándar.\n\nFuente: SLA de Entrega",
+        "error": null
+      }
+    },
+    {
+      "case_id": "out-of-domain",
+      "trace": {
+        "schema_version": 1,
+        "trace_id": "497ab206-a39d-4707-8a70-64bef2b21634",
+        "started_at": "2026-12-27T12:31:18.519+00:00",
+        "duration_ms": 288.7,
+        "status": "no_context",
+        "question": {
+          "sha256": "d699d9a1b6461536",
+          "chars": 55
+        },
+        "nodes": [
+          {
+            "step": 1,
+            "node": "receive_question",
+            "status": "ok",
+            "duration_ms": 0.4,
+            "output": {}
+          },
+          {
+            "step": 2,
+            "node": "retrieve_context",
+            "status": "ok",
+            "duration_ms": 285.2,
+            "output": {}
+          },
+          {
+            "step": 3,
+            "node": "no_context_response",
+            "status": "ok",
+            "duration_ms": 1.6,
+            "output": {
+              "response_chars": 226
+            }
+          }
+        ],
+        "routing": [
+          {
+            "from": "receive_question",
+            "to": "retrieve_context"
+          },
+          {
+            "from": "retrieve_context",
+            "to": "no_context_response"
+          }
+        ],
+        "retrieval": {
+          "chunks": 0,
+          "sources": []
+        },
+        "answer": "No tengo información suficiente en la base de conocimiento de TrackFlow para responder a esa pregunta. No lo confirmes al cliente todavía: consúltalo con tu responsable antes de comprometer cualquier plazo, tarifa o condición.",
+        "error": null
+      }
+    },
+    {
+      "case_id": "empty-question",
+      "trace": {
+        "schema_version": 1,
+        "trace_id": "6181c02a-8069-46c0-a8d0-8f5245c5b3ad",
+        "started_at": "2026-12-27T12:31:18.835+00:00",
+        "duration_ms": 4.4,
+        "status": "invalid_question",
+        "question": {
+          "sha256": "e3b0c44298fc1c14",
+          "chars": 0
+        },
+        "nodes": [
+          {
+            "step": 1,
+            "node": "receive_question",
+            "status": "ok",
+            "duration_ms": 0.7,
+            "output": {
+              "error": "invalid_question"
+            }
+          },
+          {
+            "step": 2,
+            "node": "handle_invalid_question",
+            "status": "ok",
+            "duration_ms": 1.5,
+            "output": {
+              "response_chars": 79
+            }
+          }
+        ],
+        "routing": [
+          {
+            "from": "receive_question",
+            "to": "handle_invalid_question"
+          }
+        ],
+        "retrieval": null,
+        "answer": "No he recibido una pregunta válida. Escríbela con un máximo de 1000 caracteres.",
+        "error": {
+          "code": "invalid_question",
+          "node": "receive_question"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+"""Evals offline del agente de soporte (LangGraph) sobre los traces reales de `data/eval/agent/reference_runs.json`.
+
+Ejecución, desde la raíz del monorepo (sin red, LLM ni Qdrant):
+
+    uv run --project services/api python -m pytest tests/pipelines/test_agent_evals.py -v
+
+Las corridas se graban aparte, con `scripts/record_agent_runs.py`. Los últimos tests alteran un trace correcto para
+comprobar que cada eval detecta el fallo que dice detectar.
+"""
+
+import copy
+import json
+
+import pytest
+
+_REASON = "usa el entorno de services/api: uv run --project services/api python -m pytest tests/pipelines"
+pytest.importorskip("qdrant_client", reason=_REASON)
+pytest.importorskip("langgraph", reason=_REASON)
+
+from app.agent.graph import build_graph
+from app.agent.tracing import SCHEMA_VERSION
+from langgraph.checkpoint.memory import InMemorySaver
+
+from data.pipelines import rag
+from data.process import agent_evaluation as evals
+from data.process.rag import load_corpus
+
+CASES = {case["id"]: case for case in evals.load_cases()}
+TRACES = {
+    run["case_id"]: run["trace"] for run in json.loads(evals.REFERENCE_RUNS_PATH.read_text(encoding="utf-8"))["runs"]
+}
+DOCUMENTS = {document.source_document: document.text for document in load_corpus().documents}
+GROUNDED = [case_id for case_id, case in CASES.items() if case["grounding"]]
+
+
+def test_every_case_has_a_trace_of_its_own_question_in_the_current_format():
+    assert TRACES.keys() == CASES.keys()
+    for case_id, trace in TRACES.items():
+        assert trace["schema_version"] == SCHEMA_VERSION
+        assert evals.check_question(trace, CASES[case_id]["question"]) == []
+
+
+def test_reference_runs_only_use_nodes_of_the_current_graph():
+    """Si el grafo cambia de nodos, las corridas quedan obsoletas y hay que volver a grabarlas."""
+    current = set(build_graph(rag, InMemorySaver()).get_graph().nodes)
+    assert {node["node"] for trace in TRACES.values() for node in trace["nodes"]} <= current
+
+
+# --- Eval 1: orden de ejecución ----------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("case_id", GROUNDED)
+def test_eval_1_valid_question_runs_reception_retrieval_and_generation_in_order(case_id):
+    expected = ["receive_question", "retrieve_context", "generate_response"]
+    assert evals.check_path(TRACES[case_id], expected, "answered") == []
+
+
+# --- Eval 2: routing sin contexto --------------------------------------------------------------------------------------
+
+
+def test_eval_2_without_relevant_context_the_agent_admits_it_and_does_not_generate():
+    assert evals.check_no_context(TRACES["out-of-domain"]) == []
+
+
+# --- Eval 3: anclaje en la documentación de TrackFlow ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("case_id", GROUNDED)
+def test_eval_3_answer_is_grounded_in_the_company_documents(case_id):
+    grounding = CASES[case_id]["grounding"]
+    assert evals.check_grounding(TRACES[case_id], grounding, DOCUMENTS[grounding["source_document"]]) == []
+
+
+# --- Eval 4: pregunta no válida ----------------------------------------------------------------------------------------
+
+
+def test_eval_4_empty_question_never_reaches_retrieval():
+    case = CASES["empty-question"]
+    assert evals.check_path(TRACES["empty-question"], case["expected_nodes"], "invalid_question") == []
+    assert TRACES["empty-question"]["retrieval"] is None
+
+
+# --- Los evals detectan los fallos -------------------------------------------------------------------------------------
+
+
+def _altered(case_id, **changes):
+    return {**copy.deepcopy(TRACES[case_id]), **changes}
+
+
+def test_path_eval_detects_a_wrong_order():
+    trace = _altered("return-window")
+    trace["nodes"][1]["step"], trace["nodes"][2]["step"] = 3, 2
+    assert evals.check_path(trace, CASES["return-window"]["expected_nodes"], "answered")
+
+
+def test_no_context_eval_detects_a_generated_or_invented_answer():
+    assert evals.check_no_context(TRACES["return-window"])
+    assert evals.check_no_context(_altered("out-of-domain", answer="Lleva arroz, pollo y conejo."))
+
+
+@pytest.mark.parametrize(
+    ("answer", "problem"),
+    [
+        ("No lo sé.", "no contiene"),
+        ("Tiene 130 días.", "no contiene"),
+        ("Son 30 días, ampliables a 60 días.", "otros valores"),
+    ],
+)
+def test_grounding_eval_detects_missing_or_contradictory_values(answer, problem):
+    grounding = CASES["return-window"]["grounding"]
+    problems = evals.check_grounding(
+        _altered("return-window", answer=answer), grounding, DOCUMENTS["returns-policy"]
+    )
+    assert any(problem in item for item in problems)
+
+
+def test_grounding_eval_detects_a_missing_source_and_an_outdated_case():
+    grounding = CASES["return-window"]["grounding"]
+    trace = _altered("return-window", retrieval={"chunks": 0, "sources": []})
+    assert evals.check_grounding(trace, grounding, DOCUMENTS["returns-policy"])
+    outdated = DOCUMENTS["returns-policy"].replace("30 días", "45 días")
+    assert evals.check_grounding(TRACES["return-window"], grounding, outdated)
