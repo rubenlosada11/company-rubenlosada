@@ -43,6 +43,13 @@ version and in [`docs/telemetry/nightly-export.md`](../docs/telemetry/nightly-ex
 (ranking before the threshold, and threshold impact separately). Needs Qdrant and the embeddings gateway:
 `uv run --project services/api --env-file services/api/.env python scripts/evaluate_rag.py`.
 
+## Agent reference runs (LangGraph)
+
+[`record_agent_runs.py`](./record_agent_runs.py) runs the cases in
+[`data/eval/agent/cases.json`](../data/eval/agent/cases.json) with the real agent, evaluates their traces and, if all pass,
+writes `data/eval/agent/reference_runs.json`, which `tests/pipelines/test_agent_evals.py` evaluates offline. Needs Qdrant
+and the LLM gateway: `uv run --project services/api --env-file services/api/.env python scripts/record_agent_runs.py`.
+
 ## Sales forecasting model
 
 [`train_sales_forecast.py`](./train_sales_forecast.py) trains and evaluates the Random Forest that forecasts TrackFlow's
