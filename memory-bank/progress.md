@@ -6,13 +6,19 @@
 
 ## Estado actual (resumen)
 
-- **Rama de trabajo:** `feature/rag-knowledge-base` (desde `main` @ `5d2a5d7`, tras fusionar la PR #36).
+- **Rama de trabajo:** `feature/langgraph-agent-base` (desde `main` @ `813f877`, tras fusionar la PR #37).
+- **Agente de soporte con LangGraph — Parte 1** (práctica sin número de hito): grafo en
+  [`services/api/app/agent/`](../services/api/app/agent/) que reutiliza `retrieve()` y `generate_answer()` sin cambiar el
+  RAG, con routing condicional, checkpoints en memoria, traces duraderos en `agent_traces` (migración
+  `20261227120000_agent_traces.sql`, **sin aplicar en Supabase**), `POST /agent/query` y evals offline sobre traces
+  reales. Diseño: [`docs/agent/langgraph-agent.md`](../docs/agent/langgraph-agent.md).
 - **Hito 7 — RAG y Base de Conocimiento** (BRIEFING [`CONTEXT-training-rag.md`](../CONTEXT-training-rag.md)): asistente
   para los account managers de Miguel Torres sobre SLA, devoluciones, transportistas y almacenamiento. Corpus de 4
   documentos (`docs/company-knowledge-base/trackflow/`) → 14 chunks semánticos → Qdrant `trackflow_knowledge` (1024
   dim, coseno, indexación idempotente) → `retrieve()` (k=5, `min_score` 0,40) → `generate_answer()` (gpt-6-luna) →
   `POST /knowledge/query` (solo `{answer}`) → backoffice `/conocimiento`. Modelos del gateway de 4Geeks: embeddings
   `pplx-embed-v1-0.6b` y generación `gpt-6-luna`. **Recall@3 = 1,000** (16/16). Diseño: `docs/rag/rag-design.md`.
+  **PR #37 fusionada** (`813f877`, 2026-12-07) y ficha creada en Notion.
 - **Evaluación de un modelo de regresión** (práctica sin número de hito; mismo BRIEFING): evaluación formal del Random
   Forest de predicción de ventas sin cambiarlo. Validación cruzada temporal de 5 pliegues anuales (2019–2023, solo años
   de entrenamiento, ventana expansiva, sin hueco): **MAE de validación 35.997 ± 3.000 €** y **RMSE 43.370 ± 4.027 €**
@@ -1833,6 +1839,19 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
 - **Pendiente:** fusión de la PR y ficha de Notion; Qdrant y variables del RAG en `docker-compose.prod.yml` (infra);
   métrica automática de *faithfulness*; el servicio `backend` de Docker necesita la clave del gateway en el `.env` raíz.
 
+### 2026-12-27 — Agente de soporte con LangGraph, Parte 1 (rama `feature/langgraph-agent-base`)
+
+- **Hecho:** grafo de 5 nodos con dos decisiones condicionales, compilado al arrancar la API; traces a partir de los
+  eventos nativos de LangGraph, sin el texto de la pregunta; `POST /agent/query`; 4 casos de eval sobre traces reales.
+  `/knowledge/query` y `data/pipelines/rag.py` sin cambios de comportamiento (la carga del módulo pasa a
+  `app/rag_pipeline.py`, compartida).
+- **Verificado:** suite de la API 1.945 + 25 omitidos; `tests/pipelines` 117 + 2 omitidos (RAG incluido, evals 14);
+  ventas 65; scripts + analisis-incidencias 196. Corridas reales con Qdrant y los modelos del gateway: 30 días de
+  devolución, compensación del 5 %, pregunta ajena sin contexto y pregunta vacía. API real con uvicorn: 200, 422 y 401, y
+  traces leídos por consola con la API parada. Migración en PostgreSQL 16 desechable (idempotente, RLS, lectura idéntica).
+- **Pendiente:** aplicar la migración en Supabase (hasta entonces, con `DATABASE_URL` de Supabase, `trace_stored: false`)
+  y la Parte 2.
+
 ## Trabajo pendiente
 
 **Manual del desarrollador (no se puede automatizar ni simular)**
@@ -1962,7 +1981,8 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
 19. Evaluación del modelo de regresión: PR #36 fusionada (`5d2a5d7`) y ficha de Notion creada. Propuesta del informe
     (§10), sin aplicar: experimento del nivel ajustado por el
     crecimiento reciente con el criterio de aceptación fijado; piloto a un mes en staging.
-20. Hito 7 (RAG): PR `feat: rag knowledge base` abierta desde `feature/rag-knowledge-base`; pendiente fusión y ficha en «Hitos — TrackFlow». Después:
+20. Hito 7 (RAG): PR #37 fusionada (`813f877`) y registrada en Notion. Pendiente:
     Qdrant y variables del RAG en producción (`docker-compose.prod.yml`, decisión de infraestructura), métrica
-    automática de *faithfulness*, ampliar el conjunto de evaluación (paráfrasis y preguntas multi-documento) y
-    reutilizar `retrieve()`/`generate_answer()` desde el agente LangGraph.
+    automática de *faithfulness* y ampliar el conjunto de evaluación (paráfrasis y preguntas multi-documento).
+21. Agente de soporte con LangGraph: Parte 1 en `feature/langgraph-agent-base`. Pendiente: migración de `agent_traces` en
+    Supabase, retención de traces y Parte 2 (puntos de extensión en `docs/agent/langgraph-agent.md` §9).

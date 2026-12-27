@@ -95,6 +95,17 @@ sale con código `1` si Recall@3 < 0,80 o si el conjunto ya no señala los chunk
 uv run --project services/api --env-file services/api/.env python scripts/evaluate_rag.py
 ```
 
+## Corridas de referencia del agente (LangGraph)
+
+[`record_agent_runs.py`](./record_agent_runs.py) ejecuta los casos de
+[`data/eval/agent/cases.json`](../data/eval/agent/cases.json) con el agente real, evalúa sus traces y, si todos pasan, los
+escribe en `data/eval/agent/reference_runs.json`, que evalúa sin red `tests/pipelines/test_agent_evals.py`. Necesita
+Qdrant y los modelos del gateway. Si alguno falla, sale con código `1` y no escribe nada. Desde la raíz:
+
+```powershell
+uv run --project services/api --env-file services/api/.env python scripts/record_agent_runs.py
+```
+
 ## Modelo de predicción de ventas
 
 [`train_sales_forecast.py`](./train_sales_forecast.py) entrena y evalúa el Random Forest que predice los ingresos

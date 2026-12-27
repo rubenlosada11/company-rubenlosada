@@ -1,0 +1,43 @@
+{
+  "description": "Casos de evaluación del agente de soporte (LangGraph, Parte 1). scripts/record_agent_runs.py los ejecuta con el RAG real y guarda sus traces en reference_runs.json; tests/pipelines/test_agent_evals.py los evalúa sin red.",
+  "cases": [
+    {
+      "id": "return-window",
+      "question": "Según la política estándar de TrackFlow, ¿cuántos días desde la entrega tiene el cliente final para devolver un producto?",
+      "expected_status": "answered",
+      "expected_nodes": ["receive_question", "retrieve_context", "generate_response"],
+      "grounding": {
+        "source_document": "returns-policy",
+        "entity": "Ventana de devolución estándar",
+        "value": "30 días",
+        "value_pattern": "\\d+ días"
+      }
+    },
+    {
+      "id": "sla-compensation",
+      "question": "¿Qué compensación le corresponde a un cliente si un país queda por debajo del SLA de entregas a tiempo durante dos meses consecutivos?",
+      "expected_status": "answered",
+      "expected_nodes": ["receive_question", "retrieve_context", "generate_response"],
+      "grounding": {
+        "source_document": "sla-delivery",
+        "entity": "Compensación por incumplir el SLA dos meses consecutivos",
+        "value": "5%",
+        "value_pattern": null
+      }
+    },
+    {
+      "id": "out-of-domain",
+      "question": "¿Cuál es la receta tradicional de la paella valenciana?",
+      "expected_status": "no_context",
+      "expected_nodes": ["receive_question", "retrieve_context", "no_context_response"],
+      "grounding": null
+    },
+    {
+      "id": "empty-question",
+      "question": "   ",
+      "expected_status": "invalid_question",
+      "expected_nodes": ["receive_question", "handle_invalid_question"],
+      "grounding": null
+    }
+  ]
+}

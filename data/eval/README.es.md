@@ -21,6 +21,9 @@ Esta carpeta está orientada a **evaluación y validación**: datasets de evalua
   [`rag/retrieval_eval.json`](./rag/retrieval_eval.json): resultado de `scripts/evaluate_rag.py` (Recall@3 = 1,000,
   16/16). Depende del gateway de embeddings, así que las puntuaciones pueden variar en milésimas entre ejecuciones.
   Diseño: [`docs/rag/rag-design.md`](../../docs/rag/rag-design.md).
+- `agent/` — **evals del agente de soporte** (LangGraph): [`cases.json`](./agent/cases.json), las preguntas y lo que se
+  espera de cada una, y [`reference_runs.json`](./agent/reference_runs.json), los traces reales de esas preguntas
+  (`scripts/record_agent_runs.py`). Diseño: [`docs/agent/langgraph-agent.md`](../../docs/agent/langgraph-agent.md).
 
 - `sales_forecast/` — resultados del modelo de predicción de ventas (`scripts/train_sales_forecast.py`):
   `metrics.json` (split, hiperparámetros, métricas de prueba, PSI, Gini, K², referencias sin modelo y cifras del EDA),

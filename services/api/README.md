@@ -543,6 +543,20 @@ caídos, configuración ausente).
 - **Tests:** `uv run pytest tests/test_knowledge.py` (pipeline simulado). Diseño completo:
   [`docs/rag/rag-design.md`](../../docs/rag/rag-design.md).
 
+## Agente de soporte (LangGraph)
+
+`POST /agent/query` (router [`app/routes/agent.py`](./app/routes/agent.py), con login) recibe `{"question": "..."}`,
+ejecuta el grafo de [`app/agent/`](./app/agent/) y devuelve `answer`, `status` (`answered` o `no_context`), `trace_id` y
+`trace_stored`. Reutiliza `retrieve()` y `generate_answer()` del RAG; `/knowledge/query` no cambia. Errores: 422
+(pregunta vacía o cuerpo no válido), 401 y 503 sin detalles internos. El grafo se compila al arrancar la API.
+
+- **Traces:** tabla `agent_traces` de `DATABASE_URL`. En SQLite se crea sola; en Supabase, aplica antes
+  [`migrations/20261227120000_agent_traces.sql`](./migrations/20261227120000_agent_traces.sql). Consulta:
+  `uv run --env-file .env python -m app.agent.trace_store [trace_id]`.
+- **Configuración:** la misma del RAG.
+- **Tests:** `uv run pytest tests/test_agent.py tests/test_agent_endpoint.py`. Diseño, formato del trace y evals:
+  [`docs/agent/langgraph-agent.md`](../../docs/agent/langgraph-agent.md).
+
 ## Procesos en segundo plano (job runner)
 
 [`app/jobs/job_runner.py`](./app/jobs/job_runner.py) registra las ejecuciones de los procesos en segundo plano en la
@@ -681,6 +695,8 @@ services/api/
 │   ├── create_admin.py   # `uv run create-admin <email>`
 │   ├── seed_inventory.py # `uv run seed-inventory [email]`
 │   ├── telemetry/        # captura, almacenamiento y reporte técnico de la telemetría
+│   ├── agent/            # agente de soporte con LangGraph: state, nodes, graph, tracing, trace_store, service
+│   ├── rag_pipeline.py   # carga perezosa de data/pipelines/rag.py (la usan /knowledge y /agent)
 │   ├── reporting/        # pipeline de desempeño semanal: weeks, extract, validate, aggregate, load, runs, flow, CLI
 │   ├── jobs/             # job runner de los procesos en segundo plano (job_runs); la API no lo importa
 │   ├── services/         # users.py, profiles.py (CRUD en TinyDB), password_reset.py (enlaces), email.py (Resend),
@@ -694,9 +710,10 @@ services/api/
 │       ├── incident_manager.py  # /api/incidents (gestor: alta, listado, detalle, estado y resumen)
 │       ├── inventory.py  # /inventory (SKUs y movimientos de stock)
 │       ├── knowledge.py  # /knowledge (RAG: llama a query() de data/pipelines/rag.py)
+│       ├── agent.py      # /agent (ejecuta el grafo de app/agent/)
 │       ├── telemetry.py  # /telemetry (recepción de eventos y reporte técnico)
 │       └── reporting.py  # /reporting (reporte semanal y ejecuciones del pipeline)
-├── migrations/           # SQL versionado para PostgreSQL/Supabase (telemetría, reporting y job_runs)
+├── migrations/           # SQL versionado para PostgreSQL/Supabase (telemetría, reporting, job_runs, task_dead_letters y agent_traces)
 ├── tests/
 └── db/                   # base local (ignorada en git)
 ```

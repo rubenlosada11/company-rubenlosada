@@ -18,11 +18,11 @@ JS es autónomo, con su propio `package.json` y `package-lock.json`, y se opera 
 | `uis/backoffice/` | Hito 4. Aplicación interna (Next.js). |
 | `packages/shared/` | `@repo/shared-types`: tipos de dominio (`Carrier`, `Shipment`, `ReturnRequest`, `Client`) y utilidades TS puras. `dist/` está versionado. |
 | `packages/analisis-incidencias/` | Paquete Python (solo biblioteca estándar, `uv_build`, `src/`): carga, validación, métricas y exportación del CSV de incidencias de CX. Lo usan `scripts/analyze.py` y `services/api`. Contexto: `CONTEXT-incidencias.es.md`. Incluye `gestor.py`: valores, validación, transiciones y mapeos del gestor de incidencias (`CONTEXT-gestor-incidencias.es.md`), que usan la API y `scripts/seed_incidents.py`. |
-| `services/api/` | **FastAPI + Pydantic + TinyDB**, Python gestionado con **uv** (`pyproject.toml` + `uv.lock` propios), tests con `pytest`. Directorio de proveedores (`/suppliers`, contexto `CONTEXT-directorio.md`), analizador de incidencias (`/api/incidents`, contexto `CONTEXT-incidencias.es.md`), gestor de incidencias (también en `/api/incidents`; `docs/gestor-incidencias.md`) y autenticación JWT (`/auth`, `/users`, `/profiles`; `docs/autenticacion.md`), con recuperación y cambio de contraseña y emails por Resend (AUTH-03), e inventario del Hito 5 (`/inventory`, **SQLModel** sobre SQLite local; `docs/inventario.md`), y la base de conocimiento RAG del Hito 7 (`POST /knowledge/query`, que llama a `query()` de `data/pipelines/rag.py`; `docs/rag/rag-design.md`). |
-| `scripts/` | `analyze.py`: CLI del analizador de incidencias (+ `incidents-trackflow.csv` de prueba y `tests/`). `seed_incidents.py`: carga ese CSV en el gestor de incidencias (necesita el entorno de la API). `nightly_export.py`: proceso nocturno de telemetría (DEV-53; entorno de la API, registro en `job_runs`). `train_sales_forecast.py`: entrenamiento y evaluación del modelo de predicción de ventas (entorno de `data/pipelines/sales_forecast`). `evaluate_sales_forecast.py`: evaluación formal de ese modelo (validación cruzada temporal y curva de aprendizaje; mismo entorno). `evaluate_rag.py`: Recall@3 del RAG (entorno de la API, necesita Qdrant y el gateway). |
+| `services/api/` | **FastAPI + Pydantic + TinyDB**, Python gestionado con **uv** (`pyproject.toml` + `uv.lock` propios), tests con `pytest`. Directorio de proveedores (`/suppliers`, contexto `CONTEXT-directorio.md`), analizador de incidencias (`/api/incidents`, contexto `CONTEXT-incidencias.es.md`), gestor de incidencias (también en `/api/incidents`; `docs/gestor-incidencias.md`) y autenticación JWT (`/auth`, `/users`, `/profiles`; `docs/autenticacion.md`), con recuperación y cambio de contraseña y emails por Resend (AUTH-03), e inventario del Hito 5 (`/inventory`, **SQLModel** sobre SQLite local; `docs/inventario.md`), y la base de conocimiento RAG del Hito 7 (`POST /knowledge/query`, que llama a `query()` de `data/pipelines/rag.py`; `docs/rag/rag-design.md`), y el agente de soporte con **LangGraph** (`POST /agent/query`, `app/agent/`; `docs/agent/langgraph-agent.md`). |
+| `scripts/` | `analyze.py`: CLI del analizador de incidencias (+ `incidents-trackflow.csv` de prueba y `tests/`). `seed_incidents.py`: carga ese CSV en el gestor de incidencias (necesita el entorno de la API). `nightly_export.py`: proceso nocturno de telemetría (DEV-53; entorno de la API, registro en `job_runs`). `train_sales_forecast.py`: entrenamiento y evaluación del modelo de predicción de ventas (entorno de `data/pipelines/sales_forecast`). `evaluate_sales_forecast.py`: evaluación formal de ese modelo (validación cruzada temporal y curva de aprendizaje; mismo entorno). `evaluate_rag.py`: Recall@3 del RAG (entorno de la API, necesita Qdrant y el gateway). `record_agent_runs.py`: graba las corridas de referencia del agente (mismas necesidades). |
 | `agents/`, `skills/`, `mcps/`, `workflows/`, `infra/`, `internal/`, `shared/` | Solo README/plantillas (`agents/_template`, `skills/_template`). |
 | `data/` | Pipelines de datos con Prefect 3: `data/pipelines/pipeline.py` (punto de entrada) y `weekly_performance/`; transformaciones puras en `data/process/`; `data/raw/` y `data/eval/` con salidas de ejecución ignoradas en git (incluidos los `telemetry_YYYY-MM-DD.csv` del proceso nocturno). Modelo de predicción de ventas: proyecto uv propio en `data/pipelines/sales_forecast/` (sin Prefect), funciones puras en `data/process/sales_forecast/` (incluidas `cross_validation` y `evaluation`), dataset versionado `data/raw/trackflow_sales.csv` y resultados versionados en `data/eval/sales_forecast/` (y `data/eval/evaluation_report.md`, `data/eval/learning_curve.png`, `data/eval/sales_forecast/evaluation/` de la evaluación formal). RAG (Hito 7): `data/process/rag.py` (corpus, chunking, `embed`, `setup`), `data/process/rag_evaluation.py`, `data/pipelines/rag.py` (`retrieve`, `generate_answer`, `query`) y en `data/eval/` `test-queries.json`, `rag-threshold-queries.json` y `rag/retrieval_eval.json` (versionados). |
-| `tests/` | Tests transversales de la raíz: `tests/pipelines/test_pipeline.py` (unitarios de las tasks de KPI del Hito 6; entorno de `services/api`) `tests/pipelines/test_sales_forecast.py` y `tests/pipelines/test_sales_forecast_evaluation.py` (modelo de predicción de ventas y su evaluación; entorno de `data/pipelines/sales_forecast`, se omiten con el de la API), `tests/pipelines/test_rag.py` (RAG del Hito 7; entorno de `services/api`, se omite sin `qdrant_client`). Sin `__init__.py`. |
+| `tests/` | Tests transversales de la raíz: `tests/pipelines/test_pipeline.py` (unitarios de las tasks de KPI del Hito 6; entorno de `services/api`) `tests/pipelines/test_sales_forecast.py` y `tests/pipelines/test_sales_forecast_evaluation.py` (modelo de predicción de ventas y su evaluación; entorno de `data/pipelines/sales_forecast`, se omiten con el de la API), `tests/pipelines/test_rag.py` (RAG del Hito 7; entorno de `services/api`, se omite sin `qdrant_client`), `tests/pipelines/test_agent_evals.py` (evals offline del agente sobre `data/eval/agent/`; mismo entorno). Sin `__init__.py`. |
 | `docs/` | `hitos.md` (registro de hitos), `ARCHITECTURE_PROPOSAL.md` (propuesta de backend; no es un hito), `rag/rag-design.md` (Hito 7) y `company-knowledge-base/` (corpus del RAG: `trackflow/` con los 4 documentos fuente, copia literal del syllabus, y el BRIEFING general, que no se indexa) + READMEs. |
 | `memory-bank/`, `AGENTS.md`, `.agents/` | Infraestructura para agentes (Hito 4). |
 
@@ -195,6 +195,15 @@ RAG del Hito 7 (**desde la raíz**; entorno de `services/api`; variables en `ser
 | Tests del pipeline (sin red) | `uv run --project services/api python -m pytest tests/pipelines/test_rag.py -v` |
 | Tests del endpoint (desde `services/api`) | `uv run pytest tests/test_knowledge.py` |
 | Indexar dentro de Docker | `docker compose exec -w /app backend python -m data.process.rag` |
+
+Agente de soporte con LangGraph (**desde la raíz**; mismas variables y Qdrant que el RAG):
+
+| Acción | Comando |
+| --- | --- |
+| Evals offline (sin red) | `uv run --project services/api python -m pytest tests/pipelines/test_agent_evals.py -v` |
+| Grabar las corridas de referencia (modelos reales) | `uv run --project services/api --env-file services/api/.env python scripts/record_agent_runs.py` |
+| Tests del grafo y del endpoint (desde `services/api`) | `uv run pytest tests/test_agent.py tests/test_agent_endpoint.py` |
+| Consultar traces (desde `services/api`) | `uv run --env-file .env python -m app.agent.trace_store [trace_id]` |
 
 Analizador de incidencias (Python ≥ 3.11 del sistema, sin instalar nada):
 
@@ -729,6 +738,20 @@ Rama `feature/rag-knowledge-base` (2026-12-07). BRIEFING `CONTEXT-training-rag.m
 | La API de Docker monta `data/` y `docs/company-knowledge-base/` en solo lectura; `docker-compose.prod.yml` sin cambios | Desarrollo; producción fuera del alcance |
 | Interfaz en el backoffice (`/conocimiento`), sin modo oscuro | El backoffice no tiene sistema de temas |
 | Commits `Hito 7 — …` escalonados, sin `Co-authored-by` (lo prohíbe el enunciado); PR con el título oficial `feat: rag knowledge base` | Convención del repo y del enunciado |
+
+## Decisiones técnicas del agente de soporte con LangGraph (Parte 1)
+
+Rama `feature/langgraph-agent-base` (2026-12-27). Diseño y motivos: `docs/agent/langgraph-agent.md` §7.
+
+| Decisión | Motivo |
+| --- | --- |
+| `langgraph` 1.3.6 (única dependencia nueva; trae `langsmith`, sin usar) | Exigida por el enunciado. No definir `LANGSMITH_TRACING` |
+| `services/api/app/agent/`; los nodos llaman a `retrieve()` y `generate_answer()`, nunca a `query()` | RAG sin cambios y sin recuperar dos veces |
+| Estado: `question`, `context`, `response`, `error` | Mínimo; `trace_id` = `thread_id` va en la configuración |
+| `InMemorySaver` con las últimas 100 ejecuciones | Preguntas independientes; **no es persistencia duradera** |
+| Traces en `agent_traces` (`DATABASE_URL`), a partir de los eventos `tasks` de LangGraph; sin el texto de la pregunta | Patrón de `telemetry_events` y `task_dead_letters` |
+| Grafo compilado al arrancar: mal construido → la API no arranca; sin `data/` → agente 503 | Fallo temprano sin romper la imagen de producción |
+| Evals sobre traces reales versionados (`data/eval/agent/`), con el dato comprobado también en el documento fuente | Offline y reproducibles; si cambia la política, el eval avisa |
 
 ## Restricciones y cosas que el agente NO debe cambiar unilateralmente
 

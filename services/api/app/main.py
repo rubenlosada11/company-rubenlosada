@@ -10,8 +10,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from app.agent.service import init_agent
 from app.errors import UnexpectedErrorMiddleware, unexpected_error, validation_error
 from app.routes import (
+    agent,
     auth,
     incident_manager,
     incidents,
@@ -63,6 +65,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     log_telemetry_config()
     # La cola de tareas (Redis) tampoco: sin Redis la API arranca y solo el productor responde 503.
     log_task_queue_config()
+    # El grafo del agente se compila aquí, una vez: si está mal construido, la API no arranca (AgentBuildError).
+    init_agent()
     yield
 
 
@@ -72,7 +76,7 @@ app = FastAPI(
         "Directorio de proveedores de TrackFlow (USA + Spain), analizador de incidencias de CX, gestor de "
         "incidencias, inventario unificado de los almacenes de Los Ángeles y Zaragoza (`/inventory`), telemetría "
         "(`/telemetry`) y reporte semanal de desempeño por almacén y cliente (`/reporting`), cuyo cálculo se encola "
-        "en un worker de Celery y se consulta en `/tasks`, y base de conocimiento comercial con RAG (`/knowledge`). "
+        "en un worker de Celery y se consulta en `/tasks`, base de conocimiento comercial con RAG (`/knowledge`) y agente de soporte con LangGraph (`/agent`). "
         "Autenticación con Bearer JWT: `POST /auth/login` (o el botón «Authorize»)."
     ),
     version="0.1.0",
@@ -121,6 +125,7 @@ app.include_router(telemetry.router)
 app.include_router(reporting.router)
 app.include_router(tasks.router)
 app.include_router(knowledge.router)
+app.include_router(agent.router)
 
 
 # Errores que no gestiona ningún router (ver `app/errors.py`): 422 sin los valores recibidos y, como último recurso
