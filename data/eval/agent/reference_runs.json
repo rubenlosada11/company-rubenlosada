@@ -1,14 +1,15 @@
 {
-  "recorded_at": "2026-12-27T12:31:18+00:00",
+  "recorded_at": "2026-12-27T22:41:04+00:00",
   "langgraph": "1.3.6",
   "runs": [
     {
       "case_id": "return-window",
+      "evidence": null,
       "trace": {
-        "schema_version": 1,
-        "trace_id": "a8c840ec-5655-42a8-982e-75a26a215fd3",
-        "started_at": "2026-12-27T12:31:15.217+00:00",
-        "duration_ms": 1985.6,
+        "schema_version": 2,
+        "trace_id": "bb2b32d2-2f68-4d17-9332-dc50dea50f61",
+        "started_at": "2026-12-27T22:40:53.342+00:00",
+        "duration_ms": 3961.6,
         "status": "answered",
         "question": {
           "sha256": "6bda3b58cc9ffbaa",
@@ -19,23 +20,30 @@
             "step": 1,
             "node": "receive_question",
             "status": "ok",
-            "duration_ms": 0.4,
+            "duration_ms": 3.6,
             "output": {}
           },
           {
             "step": 2,
+            "node": "select_sources",
+            "status": "ok",
+            "duration_ms": 1710.9,
+            "output": {}
+          },
+          {
+            "step": 3,
             "node": "retrieve_context",
             "status": "ok",
-            "duration_ms": 1186.0,
+            "duration_ms": 1073.4,
             "output": {
               "chunks": 5
             }
           },
           {
-            "step": 3,
+            "step": 4,
             "node": "generate_response",
             "status": "ok",
-            "duration_ms": 794.7,
+            "duration_ms": 1147.5,
             "output": {
               "response_chars": 172
             }
@@ -44,13 +52,29 @@
         "routing": [
           {
             "from": "receive_question",
+            "to": "select_sources"
+          },
+          {
+            "from": "select_sources",
             "to": "retrieve_context"
           },
           {
             "from": "retrieve_context",
             "to": "generate_response"
+          },
+          {
+            "from": "generate_response",
+            "to": "END"
           }
         ],
+        "decision": {
+          "sources": [
+            "documentation"
+          ],
+          "missing": null,
+          "truncated": false
+        },
+        "tools": [],
         "retrieval": {
           "chunks": 5,
           "sources": [
@@ -81,17 +105,18 @@
             }
           ]
         },
-        "answer": "La ventana de devolución estándar es de 30 días desde la entrega, salvo que la marca haya configurado una ventana distinta en su contrato.\n\nFuente: Política de Devoluciones",
+        "answer": "La ventana estándar de devolución es de 30 días desde la entrega, salvo que la marca haya configurado una ventana distinta en su contrato.\n\nFuente: Política de Devoluciones",
         "error": null
       }
     },
     {
       "case_id": "sla-compensation",
+      "evidence": null,
       "trace": {
-        "schema_version": 1,
-        "trace_id": "aaf4a58a-5d19-4991-b8aa-4f72ae1b7c43",
-        "started_at": "2026-12-27T12:31:17.297+00:00",
-        "duration_ms": 1196.5,
+        "schema_version": 2,
+        "trace_id": "538a4e69-f5b6-4609-802d-9fa4a7c8045d",
+        "started_at": "2026-12-27T22:40:53.348+00:00",
+        "duration_ms": 3955.5,
         "status": "answered",
         "question": {
           "sha256": "82dc58e6083e4cdc",
@@ -102,38 +127,61 @@
             "step": 1,
             "node": "receive_question",
             "status": "ok",
-            "duration_ms": 0.4,
+            "duration_ms": 2.3,
             "output": {}
           },
           {
             "step": 2,
+            "node": "select_sources",
+            "status": "ok",
+            "duration_ms": 1727.4,
+            "output": {}
+          },
+          {
+            "step": 3,
             "node": "retrieve_context",
             "status": "ok",
-            "duration_ms": 440.8,
+            "duration_ms": 1002.5,
             "output": {
               "chunks": 3
             }
           },
           {
-            "step": 3,
+            "step": 4,
             "node": "generate_response",
             "status": "ok",
-            "duration_ms": 753.8,
+            "duration_ms": 1202.4,
             "output": {
-              "response_chars": 227
+              "response_chars": 228
             }
           }
         ],
         "routing": [
           {
             "from": "receive_question",
+            "to": "select_sources"
+          },
+          {
+            "from": "select_sources",
             "to": "retrieve_context"
           },
           {
             "from": "retrieve_context",
             "to": "generate_response"
+          },
+          {
+            "from": "generate_response",
+            "to": "END"
           }
         ],
+        "decision": {
+          "sources": [
+            "documentation"
+          ],
+          "missing": null,
+          "truncated": false
+        },
+        "tools": [],
         "retrieval": {
           "chunks": 3,
           "sources": [
@@ -154,17 +202,18 @@
             }
           ]
         },
-        "answer": "Si un país queda por debajo del 90% de entregas a tiempo durante dos meses consecutivos, al cliente le corresponde una compensación del 5% sobre la tarifa mensual de ese país, según el contrato estándar.\n\nFuente: SLA de Entrega",
+        "answer": "Si un país queda por debajo del 90% de entregas a tiempo durante dos meses consecutivos, el cliente tiene derecho a una compensación del 5% sobre la tarifa mensual de ese país, según el contrato estándar.\n\nFuente: SLA de Entrega",
         "error": null
       }
     },
     {
       "case_id": "out-of-domain",
+      "evidence": null,
       "trace": {
-        "schema_version": 1,
-        "trace_id": "497ab206-a39d-4707-8a70-64bef2b21634",
-        "started_at": "2026-12-27T12:31:18.519+00:00",
-        "duration_ms": 288.7,
+        "schema_version": 2,
+        "trace_id": "033f612b-233d-4152-a290-2d41b16023e5",
+        "started_at": "2026-12-27T22:40:53.352+00:00",
+        "duration_ms": 2753.7,
         "status": "no_context",
         "question": {
           "sha256": "d699d9a1b6461536",
@@ -175,21 +224,28 @@
             "step": 1,
             "node": "receive_question",
             "status": "ok",
-            "duration_ms": 0.4,
+            "duration_ms": 2.1,
             "output": {}
           },
           {
             "step": 2,
-            "node": "retrieve_context",
+            "node": "select_sources",
             "status": "ok",
-            "duration_ms": 285.2,
+            "duration_ms": 1712.6,
             "output": {}
           },
           {
             "step": 3,
+            "node": "retrieve_context",
+            "status": "ok",
+            "duration_ms": 1022.5,
+            "output": {}
+          },
+          {
+            "step": 4,
             "node": "no_context_response",
             "status": "ok",
-            "duration_ms": 1.6,
+            "duration_ms": 1.9,
             "output": {
               "response_chars": 226
             }
@@ -198,13 +254,29 @@
         "routing": [
           {
             "from": "receive_question",
+            "to": "select_sources"
+          },
+          {
+            "from": "select_sources",
             "to": "retrieve_context"
           },
           {
             "from": "retrieve_context",
             "to": "no_context_response"
+          },
+          {
+            "from": "no_context_response",
+            "to": "END"
           }
         ],
+        "decision": {
+          "sources": [
+            "documentation"
+          ],
+          "missing": null,
+          "truncated": false
+        },
+        "tools": [],
         "retrieval": {
           "chunks": 0,
           "sources": []
@@ -215,11 +287,12 @@
     },
     {
       "case_id": "empty-question",
+      "evidence": null,
       "trace": {
-        "schema_version": 1,
-        "trace_id": "6181c02a-8069-46c0-a8d0-8f5245c5b3ad",
-        "started_at": "2026-12-27T12:31:18.835+00:00",
-        "duration_ms": 4.4,
+        "schema_version": 2,
+        "trace_id": "442c6433-b534-411c-b764-6433eea588d5",
+        "started_at": "2026-12-27T22:40:53.357+00:00",
+        "duration_ms": 17.1,
         "status": "invalid_question",
         "question": {
           "sha256": "e3b0c44298fc1c14",
@@ -230,7 +303,7 @@
             "step": 1,
             "node": "receive_question",
             "status": "ok",
-            "duration_ms": 0.7,
+            "duration_ms": 2.7,
             "output": {
               "error": "invalid_question"
             }
@@ -251,12 +324,907 @@
             "to": "handle_invalid_question"
           }
         ],
+        "decision": null,
+        "tools": [],
         "retrieval": null,
         "answer": "No he recibido una pregunta válida. Escríbela con un máximo de 1000 caracteres.",
         "error": {
           "code": "invalid_question",
           "node": "receive_question"
         }
+      }
+    },
+    {
+      "case_id": "returns-policy",
+      "evidence": null,
+      "trace": {
+        "schema_version": 2,
+        "trace_id": "12d04905-bb2b-4812-a6d4-6cf5955787dd",
+        "started_at": "2026-12-27T22:40:53.391+00:00",
+        "duration_ms": 4441.0,
+        "status": "answered",
+        "question": {
+          "sha256": "9eb2c2fd9308e6d6",
+          "chars": 50
+        },
+        "nodes": [
+          {
+            "step": 1,
+            "node": "receive_question",
+            "status": "ok",
+            "duration_ms": 0.4,
+            "output": {}
+          },
+          {
+            "step": 2,
+            "node": "select_sources",
+            "status": "ok",
+            "duration_ms": 1664.6,
+            "output": {}
+          },
+          {
+            "step": 3,
+            "node": "retrieve_context",
+            "status": "ok",
+            "duration_ms": 1060.3,
+            "output": {
+              "chunks": 5
+            }
+          },
+          {
+            "step": 4,
+            "node": "generate_response",
+            "status": "ok",
+            "duration_ms": 1713.8,
+            "output": {
+              "response_chars": 560
+            }
+          }
+        ],
+        "routing": [
+          {
+            "from": "receive_question",
+            "to": "select_sources"
+          },
+          {
+            "from": "select_sources",
+            "to": "retrieve_context"
+          },
+          {
+            "from": "retrieve_context",
+            "to": "generate_response"
+          },
+          {
+            "from": "generate_response",
+            "to": "END"
+          }
+        ],
+        "decision": {
+          "sources": [
+            "documentation"
+          ],
+          "missing": null,
+          "truncated": false
+        },
+        "tools": [],
+        "retrieval": {
+          "chunks": 5,
+          "sources": [
+            {
+              "source_document": "returns-policy",
+              "chunk_index": 0,
+              "score": 0.6691
+            },
+            {
+              "source_document": "returns-policy",
+              "chunk_index": 4,
+              "score": 0.6619
+            },
+            {
+              "source_document": "returns-policy",
+              "chunk_index": 2,
+              "score": 0.6161
+            },
+            {
+              "source_document": "sla-delivery",
+              "chunk_index": 0,
+              "score": 0.5032
+            },
+            {
+              "source_document": "storage-pricing",
+              "chunk_index": 0,
+              "score": 0.4734
+            }
+          ]
+        },
+        "answer": "El cliente final solicita la devolución en el portal de la marca. Si el motivo cumple las reglas configuradas por la marca, TrackFlow genera automáticamente la etiqueta; al llegar al almacén, el producto se inspecciona y clasifica como apto para reventa, apto para reacondicionar o no apto. TrackFlow ejecuta la logística según las reglas de la marca, pero no reacondiciona ni revende productos por cuenta propia. El envío de vuelta lo paga la marca, salvo que se deba a un error de TrackFlow, en cuyo caso lo asume TrackFlow.\n\nFuente: Política de Devoluciones",
+        "error": null
+      }
+    },
+    {
+      "case_id": "incident-status",
+      "evidence": {
+        "id": 12,
+        "category": "delivery_failure",
+        "origin": "customer",
+        "branch": "zaragoza_office",
+        "status": "resolved",
+        "created_at": "2024-01-10T00:00:00Z",
+        "updated_at": "2024-01-10T00:00:00Z"
+      },
+      "trace": {
+        "schema_version": 2,
+        "trace_id": "12cb2112-dd01-4edc-8c5d-782759bbde41",
+        "started_at": "2026-12-27T22:40:56.201+00:00",
+        "duration_ms": 933.8,
+        "status": "answered",
+        "question": {
+          "sha256": "cac14e0f9182aab0",
+          "chars": 37
+        },
+        "nodes": [
+          {
+            "step": 1,
+            "node": "receive_question",
+            "status": "ok",
+            "duration_ms": 0.4,
+            "output": {}
+          },
+          {
+            "step": 2,
+            "node": "select_sources",
+            "status": "ok",
+            "duration_ms": 904.4,
+            "output": {}
+          },
+          {
+            "step": 3,
+            "node": "check_incidents",
+            "status": "ok",
+            "duration_ms": 26.6,
+            "output": {
+              "outcomes": [
+                "success"
+              ]
+            }
+          },
+          {
+            "step": 4,
+            "node": "compose_response",
+            "status": "ok",
+            "duration_ms": 1.0,
+            "output": {
+              "response_chars": 221
+            }
+          }
+        ],
+        "routing": [
+          {
+            "from": "receive_question",
+            "to": "select_sources"
+          },
+          {
+            "from": "select_sources",
+            "to": "check_incidents"
+          },
+          {
+            "from": "check_incidents",
+            "to": "compose_response"
+          }
+        ],
+        "decision": {
+          "sources": [
+            "incidents"
+          ],
+          "missing": null,
+          "truncated": false
+        },
+        "tools": [
+          {
+            "step": 3,
+            "tool": "incidents",
+            "arguments": {
+              "incident_id": 12
+            },
+            "outcome": "success",
+            "http_status": 200,
+            "duration_ms": 25.9,
+            "items": 1
+          }
+        ],
+        "retrieval": null,
+        "answer": "La incidencia 12 está **resuelta**.\n- Categoría: Fallo de entrega\n- Sede: Zaragoza — Oficina\n- Origen: Cliente\n- Registrada: 10/01/2024 00:00 UTC\n- Última actualización: 10/01/2024 00:00 UTC\n\nFuente: gestor de incidencias",
+        "error": null
+      }
+    },
+    {
+      "case_id": "incident-not-found",
+      "evidence": null,
+      "trace": {
+        "schema_version": 2,
+        "trace_id": "ec6cee95-5197-482f-8221-93cc8e08df92",
+        "started_at": "2026-12-27T22:40:57.166+00:00",
+        "duration_ms": 1066.7,
+        "status": "not_found",
+        "question": {
+          "sha256": "a086c73a38da0003",
+          "chars": 38
+        },
+        "nodes": [
+          {
+            "step": 1,
+            "node": "receive_question",
+            "status": "ok",
+            "duration_ms": 0.4,
+            "output": {}
+          },
+          {
+            "step": 2,
+            "node": "select_sources",
+            "status": "ok",
+            "duration_ms": 1044.2,
+            "output": {}
+          },
+          {
+            "step": 3,
+            "node": "check_incidents",
+            "status": "ok",
+            "duration_ms": 19.4,
+            "output": {
+              "outcomes": [
+                "not_found"
+              ]
+            }
+          },
+          {
+            "step": 4,
+            "node": "compose_response",
+            "status": "ok",
+            "duration_ms": 1.0,
+            "output": {
+              "response_chars": 54
+            }
+          }
+        ],
+        "routing": [
+          {
+            "from": "receive_question",
+            "to": "select_sources"
+          },
+          {
+            "from": "select_sources",
+            "to": "check_incidents"
+          },
+          {
+            "from": "check_incidents",
+            "to": "compose_response"
+          }
+        ],
+        "decision": {
+          "sources": [
+            "incidents"
+          ],
+          "missing": null,
+          "truncated": false
+        },
+        "tools": [
+          {
+            "step": 3,
+            "tool": "incidents",
+            "arguments": {
+              "incident_id": 482
+            },
+            "outcome": "not_found",
+            "http_status": 404,
+            "duration_ms": 18.6,
+            "items": 0
+          }
+        ],
+        "retrieval": null,
+        "answer": "No he encontrado ninguna incidencia con el número 482.",
+        "error": null
+      }
+    },
+    {
+      "case_id": "mixed-incident-procedure",
+      "evidence": {
+        "id": 1,
+        "category": "returns_issue",
+        "origin": "customer",
+        "branch": "zaragoza_office",
+        "status": "open",
+        "created_at": "2024-01-08T00:00:00Z",
+        "updated_at": "2024-01-08T00:00:00Z"
+      },
+      "trace": {
+        "schema_version": 2,
+        "trace_id": "4ce8ff5a-21fb-4201-9b62-4d84072c19d3",
+        "started_at": "2026-12-27T22:40:57.359+00:00",
+        "duration_ms": 2855.5,
+        "status": "answered",
+        "question": {
+          "sha256": "fdc51ec62323c348",
+          "chars": 71
+        },
+        "nodes": [
+          {
+            "step": 1,
+            "node": "receive_question",
+            "status": "ok",
+            "duration_ms": 0.4,
+            "output": {}
+          },
+          {
+            "step": 2,
+            "node": "select_sources",
+            "status": "ok",
+            "duration_ms": 1136.0,
+            "output": {}
+          },
+          {
+            "step": 3,
+            "node": "check_incidents",
+            "status": "ok",
+            "duration_ms": 20.0,
+            "output": {
+              "outcomes": [
+                "success"
+              ]
+            }
+          },
+          {
+            "step": 4,
+            "node": "retrieve_context",
+            "status": "ok",
+            "duration_ms": 552.4,
+            "output": {
+              "chunks": 1
+            }
+          },
+          {
+            "step": 5,
+            "node": "generate_response",
+            "status": "ok",
+            "duration_ms": 1144.3,
+            "output": {
+              "response_chars": 490
+            }
+          },
+          {
+            "step": 6,
+            "node": "compose_response",
+            "status": "ok",
+            "duration_ms": 1.2,
+            "output": {
+              "response_chars": 754
+            }
+          }
+        ],
+        "routing": [
+          {
+            "from": "receive_question",
+            "to": "select_sources"
+          },
+          {
+            "from": "select_sources",
+            "to": "check_incidents"
+          },
+          {
+            "from": "check_incidents",
+            "to": "retrieve_context"
+          },
+          {
+            "from": "retrieve_context",
+            "to": "generate_response"
+          },
+          {
+            "from": "generate_response",
+            "to": "compose_response"
+          }
+        ],
+        "decision": {
+          "sources": [
+            "incidents",
+            "documentation"
+          ],
+          "missing": null,
+          "truncated": false
+        },
+        "tools": [
+          {
+            "step": 3,
+            "tool": "incidents",
+            "arguments": {
+              "incident_id": 1
+            },
+            "outcome": "success",
+            "http_status": 200,
+            "duration_ms": 19.3,
+            "items": 1
+          }
+        ],
+        "retrieval": {
+          "chunks": 1,
+          "sources": [
+            {
+              "source_document": "returns-policy",
+              "chunk_index": 0,
+              "score": 0.4351
+            }
+          ]
+        },
+        "answer": "**Según el gestor de incidencias**\n\nLa incidencia 1 está **abierta**.\n- Categoría: Problema en una devolución\n- Sede: Zaragoza — Oficina\n- Origen: Cliente\n- Registrada: 08/01/2024 00:00 UTC\n- Última actualización: 08/01/2024 00:00 UTC\n\n**Según la documentación**\n\nPara una incidencia con una devolución, el proceso estándar documentado es: el cliente final solicita la devolución en el portal de la marca; TrackFlow genera la etiqueta automáticamente si el motivo está dentro de las reglas configuradas por el cliente; y, al llegar al almacén, un operativo inspecciona y clasifica el producto. No tengo información en la documentación sobre un procedimiento específico para gestionar incidencias durante una devolución.  \nFuente: Política de Devoluciones",
+        "error": null
+      }
+    },
+    {
+      "case_id": "stock-by-warehouse",
+      "evidence": {
+        "id": 2,
+        "name": "Zapatilla blanca clásica - Talla 42",
+        "sku": "CLT-SNK-W-42-Z",
+        "client_name": "PureStep Footwear",
+        "category": "fashion",
+        "warehouse": "ZGZ",
+        "current_stock": 28,
+        "stock_by_warehouse": {
+          "LA": 0,
+          "ZGZ": 28
+        }
+      },
+      "trace": {
+        "schema_version": 2,
+        "trace_id": "0ead5bc3-fc9f-447a-a0f8-d885b23b0de1",
+        "started_at": "2026-12-27T22:40:57.349+00:00",
+        "duration_ms": 1090.0,
+        "status": "answered",
+        "question": {
+          "sha256": "a7579920d1eeb298",
+          "chars": 61
+        },
+        "nodes": [
+          {
+            "step": 1,
+            "node": "receive_question",
+            "status": "ok",
+            "duration_ms": 0.4,
+            "output": {}
+          },
+          {
+            "step": 2,
+            "node": "select_sources",
+            "status": "ok",
+            "duration_ms": 1059.4,
+            "output": {}
+          },
+          {
+            "step": 3,
+            "node": "check_stock",
+            "status": "ok",
+            "duration_ms": 26.8,
+            "output": {
+              "outcomes": [
+                "success"
+              ]
+            }
+          },
+          {
+            "step": 4,
+            "node": "compose_response",
+            "status": "ok",
+            "duration_ms": 1.4,
+            "output": {
+              "response_chars": 152
+            }
+          }
+        ],
+        "routing": [
+          {
+            "from": "receive_question",
+            "to": "select_sources"
+          },
+          {
+            "from": "select_sources",
+            "to": "check_stock"
+          },
+          {
+            "from": "check_stock",
+            "to": "compose_response"
+          }
+        ],
+        "decision": {
+          "sources": [
+            "inventory"
+          ],
+          "missing": null,
+          "truncated": false
+        },
+        "tools": [
+          {
+            "step": 3,
+            "tool": "inventory",
+            "arguments": {
+              "sku": "CLT-SNK-W-42-Z",
+              "warehouse": "ZGZ"
+            },
+            "outcome": "success",
+            "http_status": 200,
+            "duration_ms": 26.1,
+            "items": 1
+          }
+        ],
+        "retrieval": null,
+        "answer": "Stock actual por SKU y almacén:\n- CLT-SNK-W-42-Z, Zapatilla blanca clásica - Talla 42 (PureStep Footwear): Zaragoza: **28 unidades**\n\nFuente: inventario",
+        "error": null
+      }
+    },
+    {
+      "case_id": "missing-incident-number",
+      "evidence": null,
+      "trace": {
+        "schema_version": 2,
+        "trace_id": "3065ce48-5bcb-42af-bdc2-9c005022f418",
+        "started_at": "2026-12-27T22:40:57.841+00:00",
+        "duration_ms": 892.7,
+        "status": "needs_details",
+        "question": {
+          "sha256": "f635efefc8acf8f9",
+          "chars": 23
+        },
+        "nodes": [
+          {
+            "step": 1,
+            "node": "receive_question",
+            "status": "ok",
+            "duration_ms": 0.4,
+            "output": {}
+          },
+          {
+            "step": 2,
+            "node": "select_sources",
+            "status": "ok",
+            "duration_ms": 889.8,
+            "output": {}
+          },
+          {
+            "step": 3,
+            "node": "ask_for_details",
+            "status": "ok",
+            "duration_ms": 1.0,
+            "output": {
+              "response_chars": 86
+            }
+          }
+        ],
+        "routing": [
+          {
+            "from": "receive_question",
+            "to": "select_sources"
+          },
+          {
+            "from": "select_sources",
+            "to": "ask_for_details"
+          }
+        ],
+        "decision": {
+          "sources": [],
+          "missing": "incident_id",
+          "truncated": false
+        },
+        "tools": [],
+        "retrieval": null,
+        "answer": "Para consultar el gestor de incidencias necesito el número de la incidencia. ¿Cuál es?",
+        "error": null
+      }
+    },
+    {
+      "case_id": "incidents-down",
+      "evidence": null,
+      "trace": {
+        "schema_version": 2,
+        "trace_id": "460775a7-2995-4048-9ff0-40e9368d2a64",
+        "started_at": "2026-12-27T22:40:58.243+00:00",
+        "duration_ms": 2922.6,
+        "status": "unavailable",
+        "question": {
+          "sha256": "cac14e0f9182aab0",
+          "chars": 37
+        },
+        "nodes": [
+          {
+            "step": 1,
+            "node": "receive_question",
+            "status": "ok",
+            "duration_ms": 0.4,
+            "output": {}
+          },
+          {
+            "step": 2,
+            "node": "select_sources",
+            "status": "ok",
+            "duration_ms": 883.3,
+            "output": {}
+          },
+          {
+            "step": 3,
+            "node": "check_incidents",
+            "status": "error",
+            "duration_ms": 2035.7,
+            "output": {
+              "outcomes": [
+                "connection_error"
+              ]
+            }
+          },
+          {
+            "step": 4,
+            "node": "compose_response",
+            "status": "ok",
+            "duration_ms": 1.7,
+            "output": {
+              "response_chars": 106
+            }
+          }
+        ],
+        "routing": [
+          {
+            "from": "receive_question",
+            "to": "select_sources"
+          },
+          {
+            "from": "select_sources",
+            "to": "check_incidents"
+          },
+          {
+            "from": "check_incidents",
+            "to": "compose_response"
+          }
+        ],
+        "decision": {
+          "sources": [
+            "incidents"
+          ],
+          "missing": null,
+          "truncated": false
+        },
+        "tools": [
+          {
+            "step": 3,
+            "tool": "incidents",
+            "arguments": {
+              "incident_id": 12
+            },
+            "outcome": "connection_error",
+            "http_status": null,
+            "duration_ms": 2034.2,
+            "items": 0
+          }
+        ],
+        "retrieval": null,
+        "answer": "No he podido confirmar el estado de la incidencia 12 porque el gestor de incidencias no está respondiendo.",
+        "error": null
+      }
+    },
+    {
+      "case_id": "incidents-timeout",
+      "evidence": null,
+      "trace": {
+        "schema_version": 2,
+        "trace_id": "5b7a715a-4f4a-4f2e-b4ed-f492fd3a0bde",
+        "started_at": "2026-12-27T22:40:58.448+00:00",
+        "duration_ms": 5732.9,
+        "status": "unavailable",
+        "question": {
+          "sha256": "cac14e0f9182aab0",
+          "chars": 37
+        },
+        "nodes": [
+          {
+            "step": 1,
+            "node": "receive_question",
+            "status": "ok",
+            "duration_ms": 0.4,
+            "output": {}
+          },
+          {
+            "step": 2,
+            "node": "select_sources",
+            "status": "ok",
+            "duration_ms": 721.5,
+            "output": {}
+          },
+          {
+            "step": 3,
+            "node": "check_incidents",
+            "status": "error",
+            "duration_ms": 5008.3,
+            "output": {
+              "outcomes": [
+                "timeout"
+              ]
+            }
+          },
+          {
+            "step": 4,
+            "node": "compose_response",
+            "status": "ok",
+            "duration_ms": 1.2,
+            "output": {
+              "response_chars": 111
+            }
+          }
+        ],
+        "routing": [
+          {
+            "from": "receive_question",
+            "to": "select_sources"
+          },
+          {
+            "from": "select_sources",
+            "to": "check_incidents"
+          },
+          {
+            "from": "check_incidents",
+            "to": "compose_response"
+          }
+        ],
+        "decision": {
+          "sources": [
+            "incidents"
+          ],
+          "missing": null,
+          "truncated": false
+        },
+        "tools": [
+          {
+            "step": 3,
+            "tool": "incidents",
+            "arguments": {
+              "incident_id": 12
+            },
+            "outcome": "timeout",
+            "http_status": null,
+            "duration_ms": 5007.0,
+            "items": 0
+          }
+        ],
+        "retrieval": null,
+        "answer": "No he podido confirmar el estado de la incidencia 12 porque el gestor de incidencias no ha respondido a tiempo.",
+        "error": null
+      }
+    },
+    {
+      "case_id": "mixed-incidents-down",
+      "evidence": null,
+      "trace": {
+        "schema_version": 2,
+        "trace_id": "96f7c2ac-bcd6-4b99-9262-f51c2023013e",
+        "started_at": "2026-12-27T22:40:58.763+00:00",
+        "duration_ms": 4050.7,
+        "status": "partial",
+        "question": {
+          "sha256": "807290145da4fb97",
+          "chars": 87
+        },
+        "nodes": [
+          {
+            "step": 1,
+            "node": "receive_question",
+            "status": "ok",
+            "duration_ms": 0.4,
+            "output": {}
+          },
+          {
+            "step": 2,
+            "node": "select_sources",
+            "status": "ok",
+            "duration_ms": 840.0,
+            "output": {}
+          },
+          {
+            "step": 3,
+            "node": "check_incidents",
+            "status": "error",
+            "duration_ms": 2058.1,
+            "output": {
+              "outcomes": [
+                "connection_error"
+              ]
+            }
+          },
+          {
+            "step": 4,
+            "node": "retrieve_context",
+            "status": "ok",
+            "duration_ms": 340.6,
+            "output": {
+              "chunks": 3
+            }
+          },
+          {
+            "step": 5,
+            "node": "generate_response",
+            "status": "ok",
+            "duration_ms": 807.4,
+            "output": {
+              "response_chars": 207
+            }
+          },
+          {
+            "step": 6,
+            "node": "compose_response",
+            "status": "ok",
+            "duration_ms": 2.2,
+            "output": {
+              "response_chars": 378
+            }
+          }
+        ],
+        "routing": [
+          {
+            "from": "receive_question",
+            "to": "select_sources"
+          },
+          {
+            "from": "select_sources",
+            "to": "check_incidents"
+          },
+          {
+            "from": "check_incidents",
+            "to": "retrieve_context"
+          },
+          {
+            "from": "retrieve_context",
+            "to": "generate_response"
+          },
+          {
+            "from": "generate_response",
+            "to": "compose_response"
+          }
+        ],
+        "decision": {
+          "sources": [
+            "incidents",
+            "documentation"
+          ],
+          "missing": null,
+          "truncated": false
+        },
+        "tools": [
+          {
+            "step": 3,
+            "tool": "incidents",
+            "arguments": {
+              "incident_id": 1
+            },
+            "outcome": "connection_error",
+            "http_status": null,
+            "duration_ms": 2056.2,
+            "items": 0
+          }
+        ],
+        "retrieval": {
+          "chunks": 3,
+          "sources": [
+            {
+              "source_document": "returns-policy",
+              "chunk_index": 2,
+              "score": 0.7041
+            },
+            {
+              "source_document": "returns-policy",
+              "chunk_index": 3,
+              "score": 0.4659
+            },
+            {
+              "source_document": "returns-policy",
+              "chunk_index": 0,
+              "score": 0.4312
+            }
+          ]
+        },
+        "answer": "**Según el gestor de incidencias**\n\nNo he podido confirmar el estado de la incidencia 1 porque el gestor de incidencias no está respondiendo.\n\n**Según la documentación**\n\nLa marca cliente asume el coste del envío de vuelta. Si la devolución se debe a un error de TrackFlow (producto dañado en tránsito o entrega equivocada), lo asume TrackFlow.\n\nFuente: Política de Devoluciones",
+        "error": null
       }
     }
   ]

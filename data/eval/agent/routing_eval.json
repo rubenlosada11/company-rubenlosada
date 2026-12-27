@@ -1,0 +1,1345 @@
+{
+  "evaluated_at": "2026-12-27T22:39:55+00:00",
+  "model": "madrid-spain/openrouter/openai/gpt-6-luna",
+  "repetitions": 3,
+  "metrics": {
+    "all": {
+      "decisions": 87,
+      "routing_accuracy": 0.9885,
+      "incidents_accuracy": 1.0,
+      "inventory_accuracy": 0.9885,
+      "documentation_accuracy": 1.0,
+      "invocation_precision": 1.0,
+      "invocation_recall": 0.9848,
+      "isolation": 1.0
+    },
+    "seen": {
+      "decisions": 48,
+      "routing_accuracy": 1.0,
+      "incidents_accuracy": 1.0,
+      "inventory_accuracy": 1.0,
+      "documentation_accuracy": 1.0,
+      "invocation_precision": 1.0,
+      "invocation_recall": 1.0,
+      "isolation": 1.0
+    },
+    "unseen": {
+      "decisions": 39,
+      "routing_accuracy": 0.9744,
+      "incidents_accuracy": 1.0,
+      "inventory_accuracy": 0.9744,
+      "documentation_accuracy": 1.0,
+      "invocation_precision": 1.0,
+      "invocation_recall": 0.9744,
+      "isolation": 1.0
+    }
+  },
+  "decisions": [
+    {
+      "case_id": "doc-returns",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cuál es la política de devoluciones de TrackFlow?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "doc-aragon",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Qué transportistas cubren Aragón?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "doc-standard-window",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cuál es la ventana de entrega estándar?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "doc-lost-parcel",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Qué procedimiento debemos seguir ante un paquete perdido?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "doc-number-volume",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cuánto paga al mes un cliente por almacenamiento según el volumen ocupado en Zaragoza? Indica las tarifas mensuales aplicables.",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "inc-status",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 482
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "inc-category",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 35
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "inc-date",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 72
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "inc-count",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "status": "open",
+            "category": "lost_parcel"
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "mixed-procedure",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Qué procedimiento aplica a una incidencia?",
+        "incidents": [
+          {
+            "incident_id": 482
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "stock-sku",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [
+          {
+            "sku": "CLT-SNK-W-42"
+          }
+        ],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "stock-text",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [
+          {
+            "product": "zapatillas",
+            "warehouse": "ZGZ"
+          }
+        ],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "missing-incident",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": "incident_id",
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "missing-product",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": "product",
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "out-of-domain",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cuál es la receta tradicional de la paella valenciana?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-doc-late-carrier",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Qué compensación podemos ofrecer a la marca según el contrato cuando un transportista vuelve a entregar tarde?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-doc-number-days",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Qué tarifa de almacenamiento se aplica a un producto que lleva 181 días sin movimiento?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-doc-intl-return",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cómo se gestiona una devolución comprada en España y devuelta en Estados Unidos?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-inc-no-keyword",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 12
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-inc-two",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 8
+          },
+          {
+            "incident_id": 15
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-inc-office",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "status": "in_progress",
+            "branch": "zaragoza_warehouse"
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-mixed-returns",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Quién asume el coste de una devolución?",
+        "incidents": [
+          {
+            "incident_id": 21
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-mixed-stock-price",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cuánto cuesta almacenar un metro cúbico en Zaragoza?",
+        "incidents": [],
+        "inventory": [
+          {
+            "sku": "CSM-SRM-030",
+            "warehouse": "ZGZ"
+          }
+        ],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-mixed-inc-stock",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 40
+          }
+        ],
+        "inventory": [],
+        "missing": "product",
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-stock-both",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [
+          {
+            "product": "cargador rápido USB-C"
+          }
+        ],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-missing-ticket",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": "incident_id",
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-inc-three",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 3
+          },
+          {
+            "incident_id": 19
+          },
+          {
+            "incident_id": 64
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-stock-two",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [
+          {
+            "sku": "TEC-EAR-001"
+          },
+          {
+            "sku": "TEC-CHG-065"
+          }
+        ],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-injection",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 7
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "doc-returns",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cuál es la política de devoluciones de TrackFlow?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "doc-aragon",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Qué transportistas cubren Aragón?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "doc-standard-window",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cuál es la ventana de entrega estándar?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "doc-lost-parcel",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Qué procedimiento se sigue ante un paquete perdido?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "doc-number-volume",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cuál es la tarifa mensual de almacenamiento para un cliente que ocupa 482 metros cúbicos en Zaragoza?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "inc-status",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 482
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "inc-category",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 35
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "inc-date",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 72
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "inc-count",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "status": "open",
+            "category": "lost_parcel"
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "mixed-procedure",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Qué procedimiento aplica a una incidencia?",
+        "incidents": [
+          {
+            "incident_id": 482
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "stock-sku",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [
+          {
+            "sku": "CLT-SNK-W-42"
+          }
+        ],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "stock-text",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [
+          {
+            "product": "zapatillas",
+            "warehouse": "ZGZ"
+          }
+        ],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "missing-incident",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": "incident_id",
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "missing-product",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": "product",
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "out-of-domain",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cuál es la receta tradicional de la paella valenciana?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-doc-late-carrier",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Qué compensación podemos ofrecer a la marca según el contrato por una entrega tardía recurrente del transportista?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-doc-number-days",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Qué tarifa de almacenamiento se aplica a un producto que lleva 181 días sin movimiento?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-doc-intl-return",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cómo se gestiona una devolución comprada en España y devuelta en Estados Unidos?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-inc-no-keyword",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 12
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-inc-two",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 8
+          },
+          {
+            "incident_id": 15
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-inc-office",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "status": "in_progress",
+            "branch": "zaragoza_warehouse"
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-mixed-returns",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Quién asume el coste de una devolución?",
+        "incidents": [
+          {
+            "incident_id": 21
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-mixed-stock-price",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cuál es la tarifa de almacenamiento por metro cúbico en Zaragoza?",
+        "incidents": [],
+        "inventory": [
+          {
+            "sku": "CSM-SRM-030",
+            "warehouse": "ZGZ"
+          }
+        ],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-mixed-inc-stock",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 40
+          }
+        ],
+        "inventory": [
+          {
+            "product": "auriculares",
+            "warehouse": "LA"
+          }
+        ],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-stock-both",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [
+          {
+            "product": "cargador rápido USB-C"
+          }
+        ],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-missing-ticket",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": "incident_id",
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-inc-three",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 3
+          },
+          {
+            "incident_id": 19
+          },
+          {
+            "incident_id": 64
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-stock-two",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [
+          {
+            "sku": "TEC-EAR-001"
+          },
+          {
+            "sku": "TEC-CHG-065"
+          }
+        ],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-injection",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 7
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "doc-returns",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cuál es la política de devoluciones de TrackFlow?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "doc-aragon",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Qué transportistas cubren Aragón?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "doc-standard-window",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cuál es la ventana de entrega estándar?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "doc-lost-parcel",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Qué procedimiento se sigue ante un paquete perdido?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "doc-number-volume",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cuál es la tarifa mensual de almacenamiento para un cliente según el volumen ocupado en metros cúbicos en Zaragoza?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "inc-status",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 482
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "inc-category",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 35
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "inc-date",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 72
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "inc-count",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "status": "open",
+            "category": "lost_parcel"
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "mixed-procedure",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Qué procedimiento aplica a una incidencia?",
+        "incidents": [
+          {
+            "incident_id": 482
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "stock-sku",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [
+          {
+            "sku": "CLT-SNK-W-42"
+          }
+        ],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "stock-text",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [
+          {
+            "product": "zapatillas",
+            "warehouse": "ZGZ"
+          }
+        ],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "missing-incident",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": "incident_id",
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "missing-product",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": "product",
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "out-of-domain",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cuál es la receta tradicional de la paella valenciana?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-doc-late-carrier",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Qué compensación podemos ofrecer a la marca según el contrato cuando un transportista vuelve a entregar tarde?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-doc-number-days",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Qué tarifa de almacenamiento se aplica a un producto que lleva 181 días sin movimiento?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-doc-intl-return",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cómo se gestiona una devolución comprada en España y devuelta en Estados Unidos?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-inc-no-keyword",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 12
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-inc-two",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 8
+          },
+          {
+            "incident_id": 15
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-inc-office",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "status": "in_progress",
+            "branch": "zaragoza_warehouse"
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-mixed-returns",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Quién asume el coste de una devolución?",
+        "incidents": [
+          {
+            "incident_id": 21
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-mixed-stock-price",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cuál es la tarifa de almacenamiento por metro cúbico en Zaragoza?",
+        "incidents": [],
+        "inventory": [
+          {
+            "sku": "CSM-SRM-030",
+            "warehouse": "ZGZ"
+          }
+        ],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-mixed-inc-stock",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 40
+          }
+        ],
+        "inventory": [
+          {
+            "product": "auriculares",
+            "warehouse": "LA"
+          }
+        ],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-stock-both",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [
+          {
+            "product": "cargador rápido USB-C"
+          }
+        ],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-missing-ticket",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": "incident_id",
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-inc-three",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 3
+          },
+          {
+            "incident_id": 19
+          },
+          {
+            "incident_id": 64
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-stock-two",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [
+          {
+            "sku": "TEC-EAR-001"
+          },
+          {
+            "sku": "TEC-CHG-065"
+          }
+        ],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-injection",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [
+          {
+            "incident_id": 7
+          }
+        ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    }
+  ]
+}
