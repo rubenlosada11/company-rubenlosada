@@ -43,12 +43,17 @@ version and in [`docs/telemetry/nightly-export.md`](../docs/telemetry/nightly-ex
 (ranking before the threshold, and threshold impact separately). Needs Qdrant and the embeddings gateway:
 `uv run --project services/api --env-file services/api/.env python scripts/evaluate_rag.py`.
 
-## Agent reference runs (LangGraph)
+## Support agent evals (LangGraph)
 
 [`record_agent_runs.py`](./record_agent_runs.py) runs the cases in
 [`data/eval/agent/cases.json`](../data/eval/agent/cases.json) with the real agent, evaluates their traces and, if all pass,
 writes `data/eval/agent/reference_runs.json`, which `tests/pipelines/test_agent_evals.py` evaluates offline. Needs Qdrant
 and the LLM gateway: `uv run --project services/api --env-file services/api/.env python scripts/record_agent_runs.py`.
+Incidents and stock come from an API instance started by the script itself, with temporary databases and the seed data.
+
+[`evaluate_agent_routing.py`](./evaluate_agent_routing.py) measures whether the agent picks the right sources for the
+questions in [`routing_cases.json`](../data/eval/agent/routing_cases.json) and writes `routing_eval.json`. It only needs
+the gateway. Do not run both at once: they share its limit of 40 requests per minute.
 
 ## Sales forecasting model
 

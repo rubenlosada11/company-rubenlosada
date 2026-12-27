@@ -20,6 +20,8 @@ This folder is for **evaluation and validation**: evaluation datasets, golden se
   `scripts/evaluate_rag.py` (Recall@3 = 1.000, 16/16).
 - `agent/` — support agent evals (LangGraph): [`cases.json`](./agent/cases.json) (questions and expectations) and
   [`reference_runs.json`](./agent/reference_runs.json) (their real traces, from `scripts/record_agent_runs.py`).
+  [`routing_cases.json`](./agent/routing_cases.json) and [`routing_eval.json`](./agent/routing_eval.json): routing
+  questions and results (`scripts/evaluate_agent_routing.py`).
 
 - `sales_forecast/` — sales forecasting model results (`scripts/train_sales_forecast.py`): `metrics.json`,
   `predictions.csv`, `cv_results.csv` and `figures/`. Committed on purpose: they are the experiment's deliverable, small
