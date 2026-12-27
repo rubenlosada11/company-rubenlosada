@@ -4,7 +4,8 @@ LangGraph emite un evento al empezar cada nodo y otro al terminar (con su result
 las duraciones y las decisiones de routing, sin instrumentar los nodos.
 
 El trace no guarda el texto de la pregunta (puede llevar datos de un cliente), solo su huella y su longitud; ni el
-texto de los chunks, solo de dónde salen y su puntuación; ni el mensaje de las excepciones, solo su tipo.
+texto de los chunks, solo de dónde salen y su puntuación; ni el texto con el que se busca un producto o la parte
+documental de la pregunta; ni el token; ni el mensaje de las excepciones, solo su tipo.
 """
 
 import hashlib
@@ -13,11 +14,27 @@ from collections.abc import Collection, Mapping
 from datetime import UTC, datetime
 from typing import Any, Literal
 
+from app.agent.operational_api import FAILURES
 from app.agent.state import AgentState
 
-SCHEMA_VERSION = 1
+# 2 (Parte 2): añade `decision` y `tools`, y los estados `partial`, `not_found`, `unavailable` y `needs_details`.
+SCHEMA_VERSION = 2
 
-RunStatus = Literal["answered", "no_context", "invalid_question", "error"]
+RunStatus = Literal[
+    "answered",  # todo lo que pedía la pregunta tiene respuesta
+    "partial",  # una parte sí y otra no
+    "not_found",  # la fuente ha respondido que la incidencia o el producto no existen
+    "unavailable",  # no se ha podido consultar la fuente: la respuesta lo dice
+    "needs_details",  # falta el número de la incidencia o el producto
+    "no_context",
+    "invalid_question",
+    "error",
+]
+
+# Argumentos de las tools que van al trace: identificadores y valores cerrados. El texto libre (`product`) no.
+SAFE_ARGUMENTS = frozenset(
+    {"incident_id", "status", "category", "origin", "branch", "product_id", "sku", "warehouse"}
+)
 
 
 def question_fingerprint(question: str) -> str:
@@ -28,9 +45,55 @@ def question_fingerprint(question: str) -> str:
 def run_status(state: AgentState) -> RunStatus:
     if state.get("error") == "invalid_question":
         return "invalid_question"
-    if state.get("error") or not state.get("response"):
+    if not state.get("response"):
         return "error"
-    return "answered" if state.get("context") else "no_context"
+    parts = _part_statuses(state)
+    if parts == {"answered"}:
+        return "answered"
+    if "answered" in parts:
+        return "partial"
+    # Nada respondido: manda lo que impide confirmarlo.
+    return next(status for status in ("unavailable", "needs_details", "not_found", "no_context") if status in parts)
+
+
+def _part_statuses(state: AgentState) -> set[RunStatus]:
+    """Resultado de cada cosa que pedía la pregunta."""
+    plan = state["plan"]
+    parts: set[RunStatus] = set()
+    for result in state["tool_results"]:
+        if result["outcome"] in FAILURES:
+            parts.add("unavailable")
+        else:
+            parts.add("not_found" if result["outcome"] == "not_found" else "answered")
+    if plan["documentation"]:
+        if state.get("error"):
+            parts.add("unavailable")
+        else:
+            parts.add("answered" if state.get("context") else "no_context")
+    if plan["missing"]:
+        parts.add("needs_details")
+    return parts
+
+
+def _decision(state: AgentState) -> dict[str, Any] | None:
+    """Fuentes elegidas por el router (`None` si no llegó a decidir)."""
+    plan = state.get("plan")
+    if not plan:
+        return None
+    sources = [source for source in ("incidents", "inventory", "documentation") if plan[source]]
+    return {"sources": sources, "missing": plan["missing"], "truncated": plan["truncated"]}
+
+
+def _tool_summary(step: int, result: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "step": step,
+        "tool": result["tool"],
+        "arguments": {name: value for name, value in result["arguments"].items() if name in SAFE_ARGUMENTS},
+        "outcome": result["outcome"],
+        "http_status": result["http_status"],
+        "duration_ms": result["duration_ms"],
+        "items": len(result["items"]),
+    }
 
 
 def _elapsed_ms(start: float) -> float:
@@ -41,6 +104,8 @@ def _output_summary(result: Mapping[str, Any]) -> dict[str, Any]:
     summary: dict[str, Any] = {}
     if result.get("context"):
         summary["chunks"] = len(result["context"])
+    if result.get("tool_results"):
+        summary["outcomes"] = [item["outcome"] for item in result["tool_results"]]
     if result.get("response"):
         summary["response_chars"] = len(result["response"])
     if result.get("error"):
@@ -60,6 +125,7 @@ class TraceRecorder:
         self._node_starts: dict[str, float] = {}
         self._nodes: dict[str, dict[str, Any]] = {}
         self._retrieval: dict[str, Any] | None = None
+        self._tools: list[dict[str, Any]] = []
 
     def on_task(self, event: Mapping[str, Any]) -> None:
         """Evento `tasks`: con `triggers` al empezar el nodo; con `result` y `error` al terminar."""
@@ -73,7 +139,12 @@ class TraceRecorder:
         failed = event.get("error") is not None or result.get("error") not in (None, "invalid_question")
         node["status"] = "error" if failed else "ok"
         node["duration_ms"] = _elapsed_ms(self._node_starts[task_id])
-        node["output"] = _output_summary(result)
+        # `tool_results` acumula las consultas de los nodos anteriores: aquí solo cuentan las de este.
+        results = (result.get("tool_results") or [])[len(self._tools) :]
+        if any(item["outcome"] in FAILURES for item in results):
+            node["status"] = "error"
+        node["output"] = _output_summary({**result, "tool_results": results})
+        self._tools += [_tool_summary(node["step"], item) for item in results]
         if "context" in result and event["name"] == "retrieve_context":
             self._retrieval = {
                 "chunks": len(result["context"]),
@@ -118,6 +189,8 @@ class TraceRecorder:
             "question": {"sha256": question_fingerprint(self._question), "chars": len(self._question.strip())},
             "nodes": nodes,
             "routing": routing,
+            "decision": _decision(state),
+            "tools": self._tools,
             "retrieval": self._retrieval,
             "answer": state.get("response") if exception is None else None,
             "error": error,
