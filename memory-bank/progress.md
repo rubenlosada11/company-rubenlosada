@@ -6,12 +6,13 @@
 
 ## Estado actual (resumen)
 
-- **Rama de trabajo:** `feature/langgraph-agent-base` (desde `main` @ `813f877`, tras fusionar la PR #37).
+- **Rama de trabajo:** ninguna abierta; último trabajo fusionado, PR #38 (`main` @ `34c6e6a`).
 - **Agente de soporte con LangGraph — Parte 1** (práctica sin número de hito): grafo en
   [`services/api/app/agent/`](../services/api/app/agent/) que reutiliza `retrieve()` y `generate_answer()` sin cambiar el
   RAG, con routing condicional, checkpoints en memoria, traces duraderos en `agent_traces` (migración
-  `20261227120000_agent_traces.sql`, **sin aplicar en Supabase**), `POST /agent/query` y evals offline sobre traces
-  reales. Diseño: [`docs/agent/langgraph-agent.md`](../docs/agent/langgraph-agent.md).
+  `20261227120000_agent_traces.sql`, **aplicada en Supabase**), `POST /agent/query` y evals offline sobre traces
+  reales. Diseño: [`docs/agent/langgraph-agent.md`](../docs/agent/langgraph-agent.md). **PR #38 fusionada** (`34c6e6a`,
+  2026-12-27) y ficha creada en Notion.
 - **Hito 7 — RAG y Base de Conocimiento** (BRIEFING [`CONTEXT-training-rag.md`](../CONTEXT-training-rag.md)): asistente
   para los account managers de Miguel Torres sobre SLA, devoluciones, transportistas y almacenamiento. Corpus de 4
   documentos (`docs/company-knowledge-base/trackflow/`) → 14 chunks semánticos → Qdrant `trackflow_knowledge` (1024
@@ -1852,6 +1853,15 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
 - **Pendiente:** aplicar la migración en Supabase (hasta entonces, con `DATABASE_URL` de Supabase, `trace_stored: false`)
   y la Parte 2.
 
+> Cierre (2026-12-27): PR #38 fusionada (`34c6e6a`) y ficha creada en Notion («Prácticas — Bootcamp»).
+
+- **Migración aplicada en Supabase** (`20261227120000_agent_traces.sql`), con la API en local y Qdrant en Docker: RLS
+  activo, `anon` y `authenticated` sin privilegios, `service_role` solo lee; las demás tablas conservan sus filas.
+  `POST /agent/query` → 200 `answered`, 200 `no_context` y 422, los tres con su trace en la base; los dos primeros, con
+  `trace_stored: true` y leídos después de parar la API. Quedan esos 3 traces de prueba en la tabla.
+- El proyecto de Supabase estaba **pausado por inactividad** (plan Free): el error era `tenant/user … not found`. Tras
+  reactivarlo en el panel tarda unos minutos en aceptar conexiones.
+
 ## Trabajo pendiente
 
 **Manual del desarrollador (no se puede automatizar ni simular)**
@@ -1984,5 +1994,5 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
 20. Hito 7 (RAG): PR #37 fusionada (`813f877`) y registrada en Notion. Pendiente:
     Qdrant y variables del RAG en producción (`docker-compose.prod.yml`, decisión de infraestructura), métrica
     automática de *faithfulness* y ampliar el conjunto de evaluación (paráfrasis y preguntas multi-documento).
-21. Agente de soporte con LangGraph: Parte 1 en `feature/langgraph-agent-base`. Pendiente: migración de `agent_traces` en
-    Supabase, retención de traces y Parte 2 (puntos de extensión en `docs/agent/langgraph-agent.md` §9).
+21. Agente de soporte con LangGraph: Parte 1 fusionada (PR #38, `34c6e6a`), migración aplicada en Supabase y ficha de
+    Notion creada. Pendiente: retención de traces y Parte 2 (puntos de extensión en `docs/agent/langgraph-agent.md` §9).
