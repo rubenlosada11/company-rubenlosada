@@ -31,6 +31,7 @@ from app.inventory_schemas import SKURead, SKUSummary, StockEntryRead, StockExit
 from app.main import app
 from app.models import Supplier
 from app.routes import (
+    agent,
     auth,
     incident_manager,
     incidents,
@@ -84,6 +85,7 @@ ROUTERS = [
     reporting,
     tasks,
     knowledge,
+    agent,
 ]
 
 
@@ -130,8 +132,8 @@ def test_route_inventory_matches_the_registered_app():
     assert declared == published
     # 33 de la auditoría + `POST /telemetry/events` (captura de telemetría) + `GET /telemetry/report` (reporte) + las 3
     # de `/reporting` (pipeline de desempeño semanal) + las 2 de `/tasks` (tareas asíncronas, DEV-55) +
-    # `POST /knowledge/query` (RAG, Hito 7).
-    assert len(declared) == 41
+    # `POST /knowledge/query` (RAG, Hito 7) + `POST /agent/query` (agente de soporte con LangGraph).
+    assert len(declared) == 42
 
 
 @pytest.mark.parametrize("route", application_routes(), ids=lambda route: f"{sorted(route.methods)[0]} {route.path}")

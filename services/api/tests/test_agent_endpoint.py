@@ -1,0 +1,132 @@
+"""`POST /agent/query`: contrato HTTP, autenticación, traducción de errores, trace y convivencia con `/knowledge/query`.
+
+El grafo es el real; el módulo RAG, el doble de `test_agent.py`.
+"""
+
+import pytest
+from app.agent import service, trace_store
+from app.agent.service import SupportAgent
+from app.main import app
+from app.routes import agent as agent_routes
+from fastapi.testclient import TestClient
+
+from tests.test_agent import CHUNK, QUESTION, FakeRag
+
+
+@pytest.fixture
+def use_rag(monkeypatch):
+    def _use(rag):
+        monkeypatch.setattr(service, "_agent", SupportAgent(rag))
+        return rag
+
+    return _use
+
+
+def test_answer_comes_from_the_graph_and_its_trace_is_available(client, use_rag):
+    rag = use_rag(FakeRag())
+    res = client.post("/agent/query", json={"question": f"  {QUESTION} "})
+    assert res.status_code == 200
+    body = res.json()
+    trace = trace_store.get_trace(body["trace_id"])
+    assert body == {
+        "answer": "Son 30 días desde la entrega.",
+        "status": "answered",
+        "trace_id": trace["trace_id"],
+        "trace_stored": True,
+    }
+    assert [node["node"] for node in trace["nodes"]] == ["receive_question", "retrieve_context", "generate_response"]
+    assert rag.calls == [("retrieve", QUESTION), ("generate_answer", QUESTION, [CHUNK])]
+    assert CHUNK["text"] not in res.text and "score" not in res.text
+
+
+def test_no_context_is_a_valid_200_that_says_so(client, use_rag):
+    use_rag(FakeRag(chunks=[]))
+    res = client.post("/agent/query", json={"question": "¿Receta de paella?"})
+    assert res.status_code == 200
+    assert (res.json()["status"], res.json()["answer"]) == ("no_context", FakeRag.NO_CONTEXT_ANSWER)
+
+
+@pytest.mark.parametrize("question", ["", "    "])
+def test_empty_question_is_422_decided_by_the_graph(client, use_rag, question):
+    rag = use_rag(FakeRag())
+    res = client.post("/agent/query", json={"question": question})
+    assert res.status_code == 422
+    assert "pregunta válida" in res.json()["detail"]
+    assert rag.calls == []
+    assert trace_store.latest_traces()[0]["status"] == "invalid_question"
+
+
+@pytest.mark.parametrize(
+    "body", [{}, {"question": None}, {"question": 42}, {"question": "x" * 1001}, {"question": "¿V?", "thread_id": "a"}]
+)
+def test_malformed_requests_are_422_without_running_the_graph(client, use_rag, body):
+    use_rag(FakeRag())
+    assert client.post("/agent/query", json=body).status_code == 422
+    assert trace_store.latest_traces() == []
+
+
+def test_http_limit_matches_the_graph_limit():
+    from app.rag_pipeline import load_rag_pipeline
+
+    assert agent_routes.MAX_QUESTION_CHARS == load_rag_pipeline().MAX_QUESTION_CHARS
+
+
+def test_requires_authentication(anon_client, use_rag):
+    rag = use_rag(FakeRag())
+    assert anon_client.post("/agent/query", json={"question": QUESTION}).status_code == 401
+    assert rag.calls == []
+
+
+@pytest.mark.parametrize(
+    ("rag", "detail"),
+    [
+        (FakeRag(retrieve_error=FakeRag.RagError("http://qdrant:6333")), agent_routes.AGENT_UNAVAILABLE),
+        (FakeRag(generate_error=FakeRag.RagError("HTTP 500")), agent_routes.AGENT_UNAVAILABLE),
+        (FakeRag(retrieve_error=FakeRag.RagConfigError("falta CLAVE")), agent_routes.AGENT_NOT_CONFIGURED),
+    ],
+)
+def test_node_failures_are_503_without_internal_details(client, use_rag, rag, detail):
+    use_rag(rag)
+    res = client.post("/agent/query", json={"question": QUESTION})
+    assert (res.status_code, res.json()) == (503, {"detail": detail})
+    assert trace_store.latest_traces()[0]["status"] == "error"
+
+
+def test_unexpected_errors_are_the_generic_500(client, use_rag):
+    use_rag(FakeRag(retrieve_error=KeyError("bug")))
+    res = client.post("/agent/query", json={"question": QUESTION})
+    assert (res.status_code, res.json()) == (500, {"detail": "Error interno del servidor."})
+
+
+def test_without_the_rag_pipeline_it_is_503(client, monkeypatch):
+    monkeypatch.setattr(service, "_agent", None)
+    monkeypatch.setattr(service, "load_rag_pipeline", lambda: None)
+    assert client.post("/agent/query", json={"question": QUESTION}).status_code == 503
+
+
+def test_the_api_compiles_the_graph_at_startup(monkeypatch):
+    monkeypatch.setattr(service, "_agent", None)
+    with TestClient(app):
+        assert service._agent is not None
+
+
+def test_a_broken_graph_prevents_the_api_from_starting(monkeypatch):
+    monkeypatch.setattr(service, "_agent", None)
+    monkeypatch.setattr("app.agent.nodes.make_retrieve_context", lambda rag: None)
+    with pytest.raises(service.AgentBuildError), TestClient(app):
+        pass
+
+
+def test_the_previous_rag_endpoint_does_not_use_the_agent(client, use_rag, monkeypatch):
+    from app.routes import knowledge
+
+    rag = use_rag(FakeRag())
+
+    class Pipeline(FakeRag):
+        def query(self, question):
+            return "Respuesta de query()."
+
+    monkeypatch.setattr(knowledge, "load_rag_pipeline", Pipeline)
+    res = client.post("/knowledge/query", json={"question": QUESTION})
+    assert (res.status_code, res.json()) == (200, {"answer": "Respuesta de query()."})
+    assert rag.calls == [] and trace_store.latest_traces() == []
