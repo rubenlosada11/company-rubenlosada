@@ -18,9 +18,10 @@ JS es autónomo, con su propio `package.json` y `package-lock.json`, y se opera 
 | `uis/backoffice/` | Hito 4. Aplicación interna (Next.js). |
 | `packages/shared/` | `@repo/shared-types`: tipos de dominio (`Carrier`, `Shipment`, `ReturnRequest`, `Client`) y utilidades TS puras. `dist/` está versionado. |
 | `packages/analisis-incidencias/` | Paquete Python (solo biblioteca estándar, `uv_build`, `src/`): carga, validación, métricas y exportación del CSV de incidencias de CX. Lo usan `scripts/analyze.py` y `services/api`. Contexto: `CONTEXT-incidencias.es.md`. Incluye `gestor.py`: valores, validación, transiciones y mapeos del gestor de incidencias (`CONTEXT-gestor-incidencias.es.md`), que usan la API y `scripts/seed_incidents.py`. |
-| `services/api/` | **FastAPI + Pydantic + TinyDB**, Python gestionado con **uv** (`pyproject.toml` + `uv.lock` propios), tests con `pytest`. Directorio de proveedores (`/suppliers`, contexto `CONTEXT-directorio.md`), analizador de incidencias (`/api/incidents`, contexto `CONTEXT-incidencias.es.md`), gestor de incidencias (también en `/api/incidents`; `docs/gestor-incidencias.md`) y autenticación JWT (`/auth`, `/users`, `/profiles`; `docs/autenticacion.md`), con recuperación y cambio de contraseña y emails por Resend (AUTH-03), e inventario del Hito 5 (`/inventory`, **SQLModel** sobre SQLite local; `docs/inventario.md`), y la base de conocimiento RAG del Hito 7 (`POST /knowledge/query`, que llama a `query()` de `data/pipelines/rag.py`; `docs/rag/rag-design.md`), y el agente de soporte con **LangGraph** (`POST /agent/query`, `app/agent/`; `docs/agent/langgraph-agent.md`). |
-| `scripts/` | `analyze.py`: CLI del analizador de incidencias (+ `incidents-trackflow.csv` de prueba y `tests/`). `seed_incidents.py`: carga ese CSV en el gestor de incidencias (necesita el entorno de la API). `nightly_export.py`: proceso nocturno de telemetría (DEV-53; entorno de la API, registro en `job_runs`). `train_sales_forecast.py`: entrenamiento y evaluación del modelo de predicción de ventas (entorno de `data/pipelines/sales_forecast`). `evaluate_sales_forecast.py`: evaluación formal de ese modelo (validación cruzada temporal y curva de aprendizaje; mismo entorno). `evaluate_rag.py`: Recall@3 del RAG (entorno de la API, necesita Qdrant y el gateway). `record_agent_runs.py`: graba las corridas de referencia del agente (mismas necesidades). |
-| `agents/`, `skills/`, `mcps/`, `workflows/`, `infra/`, `internal/`, `shared/` | Solo README/plantillas (`agents/_template`, `skills/_template`). |
+| `services/api/` | **FastAPI + Pydantic + TinyDB**, Python gestionado con **uv** (`pyproject.toml` + `uv.lock` propios), tests con `pytest`. Directorio de proveedores (`/suppliers`, contexto `CONTEXT-directorio.md`), analizador de incidencias (`/api/incidents`, contexto `CONTEXT-incidencias.es.md`), gestor de incidencias (también en `/api/incidents`; `docs/gestor-incidencias.md`) y autenticación JWT (`/auth`, `/users`, `/profiles`; `docs/autenticacion.md`), con recuperación y cambio de contraseña y emails por Resend (AUTH-03), e inventario del Hito 5 (`/inventory`, **SQLModel** sobre SQLite local; `docs/inventario.md`), y la base de conocimiento RAG del Hito 7 (`POST /knowledge/query`, que llama a `query()` de `data/pipelines/rag.py`; `docs/rag/rag-design.md`), y el agente de soporte con **LangGraph** (`POST /agent/query`, `app/agent/`; consulta incidencias e inventario por MCP; `docs/agent/langgraph-agent.md`). |
+| `scripts/` | `analyze.py`: CLI del analizador de incidencias (+ `incidents-trackflow.csv` de prueba y `tests/`). `seed_incidents.py`: carga ese CSV en el gestor de incidencias (necesita el entorno de la API). `nightly_export.py`: proceso nocturno de telemetría (DEV-53; entorno de la API, registro en `job_runs`). `train_sales_forecast.py`: entrenamiento y evaluación del modelo de predicción de ventas (entorno de `data/pipelines/sales_forecast`). `evaluate_sales_forecast.py`: evaluación formal de ese modelo (validación cruzada temporal y curva de aprendizaje; mismo entorno). `evaluate_rag.py`: Recall@3 del RAG (entorno de la API, necesita Qdrant y el gateway). `record_agent_runs.py`: graba las corridas de referencia del agente (mismas necesidades y el entorno de `mcps/trackflow-mcp`). `temporary_api.py`: API real con bases temporales, datos semilla y una cuenta de servicio, que se borran al cerrar. |
+| `mcps/trackflow-mcp/` | **Servidor MCP** (FastMCP, Streamable HTTP) con OAuth (`mcpauth`): incidencias e inventario de solo lectura sobre la API. Proyecto uv propio. Realm de Keycloak de pruebas en `keycloak/`. `mcps/trackflow-mcp/README.md`. |
+| `agents/`, `skills/`, `workflows/`, `infra/`, `internal/`, `shared/` | Solo README/plantillas (`agents/_template`, `skills/_template`). |
 | `data/` | Pipelines de datos con Prefect 3: `data/pipelines/pipeline.py` (punto de entrada) y `weekly_performance/`; transformaciones puras en `data/process/`; `data/raw/` y `data/eval/` con salidas de ejecución ignoradas en git (incluidos los `telemetry_YYYY-MM-DD.csv` del proceso nocturno). Modelo de predicción de ventas: proyecto uv propio en `data/pipelines/sales_forecast/` (sin Prefect), funciones puras en `data/process/sales_forecast/` (incluidas `cross_validation` y `evaluation`), dataset versionado `data/raw/trackflow_sales.csv` y resultados versionados en `data/eval/sales_forecast/` (y `data/eval/evaluation_report.md`, `data/eval/learning_curve.png`, `data/eval/sales_forecast/evaluation/` de la evaluación formal). RAG (Hito 7): `data/process/rag.py` (corpus, chunking, `embed`, `setup`), `data/process/rag_evaluation.py`, `data/pipelines/rag.py` (`retrieve`, `generate_answer`, `query`) y en `data/eval/` `test-queries.json`, `rag-threshold-queries.json` y `rag/retrieval_eval.json` (versionados). |
 | `tests/` | Tests transversales de la raíz: `tests/pipelines/test_pipeline.py` (unitarios de las tasks de KPI del Hito 6; entorno de `services/api`) `tests/pipelines/test_sales_forecast.py` y `tests/pipelines/test_sales_forecast_evaluation.py` (modelo de predicción de ventas y su evaluación; entorno de `data/pipelines/sales_forecast`, se omiten con el de la API), `tests/pipelines/test_rag.py` (RAG del Hito 7; entorno de `services/api`, se omite sin `qdrant_client`), `tests/pipelines/test_agent_evals.py` (evals offline del agente sobre `data/eval/agent/`; mismo entorno). Sin `__init__.py`. |
 | `docs/` | `hitos.md` (registro de hitos), `ARCHITECTURE_PROPOSAL.md` (propuesta de backend; no es un hito), `rag/rag-design.md` (Hito 7) y `company-knowledge-base/` (corpus del RAG: `trackflow/` con los 4 documentos fuente, copia literal del syllabus, y el BRIEFING general, que no se indexa) + READMEs. |
@@ -84,6 +85,8 @@ El `.gitignore` raíz contiene `node_modules/`, los cachés de Python (`__pycach
 | `uis/website` | **3001** | fijado en los scripts (`-p 3001`) |
 | `uis/backoffice` | **3002** | fijado en los scripts (`-p 3002`) |
 | `uis/landing` | 8080 | `npx serve` |
+| Servidor MCP (`mcps/trackflow-mcp`) | **8100** | Solo `127.0.0.1`; `MCP_SERVER_PORT` |
+| Keycloak de pruebas (Docker) | **8080** | Solo `127.0.0.1`; sus datos se pierden al pararlo |
 | Qdrant (Docker, `docker compose up -d qdrant`) | **6333** | Solo `127.0.0.1`, REST; `QDRANT_PORT` en el `.env` raíz |
 
 Se fijan puertos distintos para poder arrancar `website` y `backoffice` a la vez (validación y capturas).
@@ -203,8 +206,17 @@ Agente de soporte con LangGraph (**desde la raíz**; mismas variables y Qdrant q
 | Evals offline (sin red) | `uv run --project services/api python -m pytest tests/pipelines/test_agent_evals.py -v` |
 | Grabar las corridas de referencia (modelos reales) | `uv run --project services/api --env-file services/api/.env python scripts/record_agent_runs.py` |
 | Medir el enrutamiento (modelo real; no a la vez que la grabación: 40 peticiones/min) | `uv run --project services/api --env-file services/api/.env python scripts/evaluate_agent_routing.py` |
-| Tests del grafo, las tools y el endpoint (desde `services/api`) | `uv run pytest tests/test_agent.py tests/test_agent_tools.py tests/test_agent_endpoint.py` |
+| Tests del grafo, las tools, el cliente MCP y el endpoint (desde `services/api`) | `uv run pytest tests/test_agent.py tests/test_agent_tools.py tests/test_agent_mcp_client.py tests/test_agent_endpoint.py` |
 | Consultar traces (desde `services/api`) | `uv run --env-file .env python -m app.agent.trace_store [trace_id]` |
+
+Servidor MCP (desde `mcps/trackflow-mcp`; Keycloak y configuración, en su README §2):
+
+| Acción | Comando |
+| --- | --- |
+| Instalar | `uv sync` |
+| Arrancar (la API y el proveedor OAuth, antes) | `uv run --env-file .env trackflow-mcp` |
+| Tests | `uv run pytest -q` |
+| API de prueba con datos temporales (desde la raíz) | `uv run --project services/api python scripts/temporary_api.py --port 8000` |
 
 Analizador de incidencias (Python ≥ 3.11 del sistema, sin instalar nada):
 
@@ -756,7 +768,8 @@ Rama `feature/langgraph-agent-base` (2026-12-27). Diseño y motivos: `docs/agent
 
 ## Decisiones técnicas del agente de soporte con LangGraph (Parte 2)
 
-Rama `feature/langgraph-external-tools` (2026-12-27). Diseño y motivos: `docs/agent/langgraph-agent.md` §10.
+Rama `feature/langgraph-external-tools` (2026-12-27). Diseño y motivos: `docs/agent/langgraph-agent.md` §10. Las dos
+primeras y la de `httpx2` quedaron **sustituidas** por el servidor MCP (sección siguiente).
 
 | Decisión | Motivo |
 | --- | --- |
@@ -768,6 +781,22 @@ Rama `feature/langgraph-external-tools` (2026-12-27). Diseño y motivos: `docs/a
 | Router sin reintentos | El gateway limita a 40 peticiones/min y pide esperar 60 s |
 | `httpx2` de desarrollo a dependencia directa | Ya instalado por `openai` |
 | Los estados nuevos de un trace necesitan migración en PostgreSQL | El `CHECK` no existe en SQLite; un test compara ambos |
+
+## Decisiones técnicas del servidor MCP con OAuth
+
+Rama `feature/mcp-oauth-tools` (2026-12-28). Diseño y motivos: `mcps/trackflow-mcp/README.md` (§4, §7 y §11) y
+`docs/agent/langgraph-agent.md` §10.
+
+| Decisión | Motivo |
+| --- | --- |
+| Proyecto uv propio, separado de `services/api` | FastMCP 4 usa `mcp` 2.x y `langchain-mcp-adapters`, `mcp` 1.x |
+| `mcpauth` **0.2.0b1** fijada, con la comprobación de tokens propia en `auth.py` | La estable no publica los metadatos del recurso. La beta acepta tokens sin `exp` y no dice qué scope falta |
+| Un scope por acción: `incidents:read`, `incidents:write`, `incidents:manage`, `inventory:read` | Mínimo privilegio |
+| Cuenta de servicio hacia la API; el token del cliente no se reenvía | Lo exige MCP. La API no sabe qué persona hay detrás; el registro del servidor, sí |
+| Lista cerrada de método y ruta en el transporte HTTP | El inventario es de solo lectura aunque se añada una tool por error |
+| Sin sesiones, respuestas JSON y *keep-alive* de 75 s | Identidad por petición. Los 5 s de uvicorn cortaban conexiones detrás de un túnel |
+| El agente solo usa MCP, con identidad propia y permisos de lectura (`app/agent/mcp_client.py`) | Una sola vía; no puede escribir |
+| Proveedor OAuth de pruebas: Keycloak 26.8.4, sin tocar `docker-compose.yml` | Estándar y gratuito; Docker requiere confirmación |
 
 ## Restricciones y cosas que el agente NO debe cambiar unilateralmente
 

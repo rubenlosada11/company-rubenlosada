@@ -7,4 +7,10 @@ Each subfolder inside `mcps/` must correspond to **one specific MCP server** (fo
 - **Main purpose**: to centralize the servers that bridge the gap between AI models and the company's internal systems or data sources.
 - **Recommendation**: document the tools and resources exposed by each MCP server.
 
+## Servers
+
+| Server | What it exposes |
+| --- | --- |
+| [`trackflow-mcp/`](./trackflow-mcp/README.md) | TrackFlow's incident manager (read, create, change status) and inventory (read-only), over Streamable HTTP with OAuth. Documentation in Spanish |
+
 > _Spanish version: [README.es.md](./README.es.md)._

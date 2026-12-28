@@ -4,9 +4,11 @@ Agente que responde al equipo de TrackFlow con dos tipos de información, y deci
 
 - **Documental** (SLA, devoluciones, transportistas y almacenamiento), con el RAG del Hito 7
   ([`docs/rag/rag-design.md`](../rag/rag-design.md)), sin cambios.
-- **Operativa** (incidencias y stock), consultando en el momento el gestor de incidencias y el inventario reales.
+- **Operativa** (incidencias y stock), consultando en el momento el gestor de incidencias y el inventario reales, a través
+  del [servidor MCP de TrackFlow](../../mcps/trackflow-mcp/README.md).
 
-La Parte 1 creó el grafo, los traces y los evals. La Parte 2 añadió el enrutamiento, las dos tools y el fallback.
+La Parte 1 creó el grafo, los traces y los evals. La Parte 2 añadió el enrutamiento, las dos tools y el fallback. Después,
+las llamadas directas a la API se sustituyeron por el servidor MCP (§4).
 
 Código: [`services/api/app/agent/`](../../services/api/app/agent/). Endpoint: `POST /agent/query`.
 
@@ -80,7 +82,7 @@ coseno, calibrado en el Hito 7. El agente no define otro.
 [`state.py`](../../services/api/app/agent/state.py): `question`, `plan` (la decisión del router), `tool_results` (una
 entrada por consulta, también las fallidas), `context`, `response` y `error` (un código, nunca el mensaje de la
 excepción). No hay historial de mensajes. El identificador de la ejecución va en la configuración de LangGraph, y el token
-de quien pregunta, en su contexto de ejecución (`AgentContext`): no llega a los checkpoints ni al trace.
+del servidor MCP no sale de su cliente: no llega a los checkpoints ni al trace.
 
 ### Errores del grafo
 
@@ -98,8 +100,8 @@ Los fallos de los gestores no son errores del grafo: la respuesta los explica (�
 ### Compilación
 
 `build_graph()` llama a `compile()` una vez por proceso, al arrancar la API (`init_agent()` en el *lifespan* de
-`app/main.py`). Un grafo mal construido (`AgentBuildError`) o una `TRACKFLOW_API_URL` no válida impiden arrancar la API.
-Si lo que falta es la carpeta `data/` (la imagen de producción solo lleva `services/api/`), la API arranca y el agente
+`app/main.py`). Un grafo mal construido (`AgentBuildError`) o una conexión con el servidor MCP a medias o no válida (§9)
+impiden arrancar la API. Que el servidor MCP esté parado no lo impide: se conecta en cada consulta. Si lo que falta es la carpeta `data/` (la imagen de producción solo lleva `services/api/`), la API arranca y el agente
 responde 503, igual que `/knowledge/query`.
 
 ## 3. Enrutamiento
@@ -124,22 +126,38 @@ es una función que el modelo puede pedir, sola o con otras: `search_documentati
 
 ## 4. Tools
 
-Las dos usan [`operational_api.py`](../../services/api/app/agent/operational_api.py), un cliente HTTP que **solo tiene un
-método, `get`**. No pueden crear ni modificar nada.
+El agente es un **cliente MCP**. Las dos tools usan [`mcp_client.py`](../../services/api/app/agent/mcp_client.py), que abre
+una sesión con el servidor, **descubre** las herramientas que ofrece (`langchain-mcp-adapters`) y las invoca. No hay otra
+vía: el cliente HTTP directo de la Parte 2 se borró.
+
+```mermaid
+graph LR
+    subgraph antes["Antes (Parte 2)"]
+        A1["check_incidents<br/>check_stock"] -- "HTTP + token de<br/>quien pregunta" --> B1["API de TrackFlow"]
+    end
+    subgraph ahora["Ahora"]
+        A2["check_incidents<br/>check_stock"] -- "MCP + token OAuth<br/>del agente" --> M["Servidor MCP"] -- "HTTP + cuenta<br/>de servicio" --> B2["API de TrackFlow"]
+    end
+```
 
 | | Incidencias ([`incidents_tool.py`](../../services/api/app/agent/incidents_tool.py)) | Inventario ([`inventory_tool.py`](../../services/api/app/agent/inventory_tool.py)) |
 | --- | --- | --- |
-| Rutas | `GET /api/incidents/{id}` y `GET /api/incidents` | `GET /inventory/products/{id}` y `GET /inventory/products` |
-| Entrada | `incident_id`, o los filtros de la API: `status`, `category`, `origin`, `branch` | `product_id`, `sku` o `product` (texto), y `warehouse` (`LA` o `ZGZ`) |
-| Salida | `id`, `status`, `category`, `origin`, `branch`, `created_at`, `updated_at` | El `SKURead` de la API: `id`, `sku`, `name`, `client_name`, `category`, `warehouse`, `current_stock`, `stock_by_warehouse` |
+| Tools MCP | `get_incident` y `list_incidents` | `get_inventory_product` y `list_inventory_products` |
+| Entrada | `incident_id`, o los filtros `status`, `category`, `origin`, `branch` | `product_id`, `sku` o `product` (texto), y `warehouse` (`LA` o `ZGZ`) |
+| Salida | `id`, `status`, `category`, `origin`, `branch`, `created_at`, `updated_at` | `id`, `sku`, `name`, `client_name`, `category`, `warehouse`, `current_stock`, `stock_by_warehouse` |
 
-- **Incidencias:** `title` y `description` se descartan. Son texto libre que puede llevar datos de un cliente, y la
+- **Incidencias:** el servidor no envía `title` ni `description`. Son texto libre que puede llevar datos de un cliente, y la
   respuesta se guarda en el trace.
-- **Inventario:** el stock se da por almacén y nunca se suma (regla 6 del contexto). La API no busca por código ni por
+- **Inventario:** el stock se da por almacén y nunca se suma (regla 6 del contexto). El servidor no busca por código ni por
   nombre, así que la tool filtra el listado, que la API guarda en caché hasta 30 s.
-- **Autenticación:** los dos gestores exigen un Bearer JWT. El agente reenvía el de quien pregunta: consulta con sus
-  permisos y no hay credenciales nuevas.
-- **Timeout:** 5 s para conectar, enviar y leer. Sin reintentos, redirecciones ni proxies.
+- **Autenticación:** el agente tiene su propia identidad OAuth (*client credentials*). El token se guarda en memoria y se
+  renueva al caducar.
+- **Solo lectura:** pide siempre y únicamente `incidents:read` e `inventory:read`, aunque el servidor ofrezca también crear
+  y cambiar incidencias. Si se le pide cerrar una, dice en qué estado está, pero no la cambia.
+- **Permisos de quien pregunta:** ya no intervienen en la consulta. Hoy no cambia nada, porque cualquier usuario con
+  sesión ve todas las incidencias y todo el stock. Si se añaden permisos por persona, habrá que revisarlo.
+- **Tiempo:** 10 s en total por nodo, con el token, la conexión y todas las consultas. Son más que los 5 s que el servidor
+  espera a la API, para que llegue su error, que explica la causa. Sin reintentos, redirecciones ni proxies.
 - **Validación:** se rechaza una respuesta que no cumpla el contrato, que sea de otra incidencia o que ignore los filtros.
 
 **Los datos operativos los redacta código** ([`answers.py`](../../services/api/app/agent/answers.py)), no el modelo. Así la
@@ -153,13 +171,17 @@ Cada consulta termina en uno de estos resultados (`outcome`):
 
 | `outcome` | Causa | Qué dice el agente |
 | --- | --- | --- |
-| `success` | 200 y contrato correcto | Los datos |
-| `not_found` | 404 que nombra el recurso | «No he encontrado ninguna incidencia con el número 482.» |
-| `timeout` | Más de 5 s | «No he podido confirmar el estado de la incidencia 12 porque el gestor de incidencias no ha respondido a tiempo.» |
-| `connection_error` | Nadie responde | «… no está respondiendo.» |
-| `authentication_error` | 401 o 403 | «… la consulta requiere comprobar los permisos de acceso al gestor de incidencias.» |
-| `http_error` | Otro código, también el 404 de una ruta que no existe | «… ha devuelto un error.» |
-| `invalid_response` | No es JSON o no cumple el contrato | «… ha devuelto datos que no son válidos.» |
+| `success` | Datos que cumplen el contrato | Los datos |
+| `not_found` | `incident_not_found` o `product_not_found` | «No he encontrado ninguna incidencia con el número 482.» |
+| `timeout` | Más de 10 s, o la API no contesta a tiempo al servidor | «No he podido confirmar el estado de la incidencia 12 porque el gestor de incidencias no ha respondido a tiempo.» |
+| `connection_error` | El servidor MCP, el proveedor OAuth o la API están parados | «… no está respondiendo.» |
+| `authentication_error` | 401, 403 o el proveedor no concede el token | «… la consulta requiere comprobar los permisos de acceso al gestor de incidencias.» |
+| `http_error` | Otro error, también una tool que el servidor no ofrece | «… ha devuelto un error.» |
+| `invalid_response` | No cumple el protocolo o el contrato | «… ha devuelto datos que no son válidos.» |
+| `not_configured` | Faltan las variables del servidor MCP (§9) | «… no está conectado en este servidor.» |
+
+El trace guarda además `error_code`, que dice **qué** ha fallado: `oauth_http_401` es el proveedor OAuth; `mcp_unreachable`,
+el servidor MCP; `backend_unavailable`, la API que hay detrás.
 
 El RAG nunca sustituye un dato operativo que falta. En una pregunta mixta se responde lo que sí se ha podido confirmar y se
 dice qué falta.
@@ -182,25 +204,25 @@ persona; es otra dependencia y ninguna de las dos cosas existe todavía. `Suppor
 ### Formato del trace
 
 Sale de los eventos `tasks` que emite LangGraph al empezar y terminar cada nodo
-([`tracing.py`](../../services/api/app/agent/tracing.py)); los nodos no saben que se les observa. La versión 2 del formato
-añade `decision` y `tools`. Trace real de «¿Qué procedimiento aplica a la incidencia 1 y cuál es su estado actual?»,
-grabado el 2026-12-27 sobre los datos semilla (respuesta recortada):
+([`tracing.py`](../../services/api/app/agent/tracing.py)); los nodos no saben que se les observa. La versión 3 del formato
+cambia `http_status` por `error_code` en `tools`; no necesita ninguna migración. Trace real de «¿Qué procedimiento aplica a
+la incidencia 1 y cuál es su estado actual?», grabado el 2026-12-28 sobre los datos semilla (respuesta recortada):
 
 ```json
 {
-  "schema_version": 2,
-  "trace_id": "4ce8ff5a-21fb-4201-9b62-4d84072c19d3",
-  "started_at": "2026-12-27T22:40:57.359+00:00",
-  "duration_ms": 2855.5,
+  "schema_version": 3,
+  "trace_id": "95f0915c-d28e-4f16-bc44-f2d5e016ce2a",
+  "started_at": "2026-12-28T20:59:24.128+00:00",
+  "duration_ms": 4970.4,
   "status": "answered",
   "question": {"sha256": "fdc51ec62323c348", "chars": 71},
   "nodes": [
-    {"step": 1, "node": "receive_question", "status": "ok", "duration_ms": 0.4, "output": {}},
-    {"step": 2, "node": "select_sources", "status": "ok", "duration_ms": 1136.0, "output": {}},
-    {"step": 3, "node": "check_incidents", "status": "ok", "duration_ms": 20.0, "output": {"outcomes": ["success"]}},
-    {"step": 4, "node": "retrieve_context", "status": "ok", "duration_ms": 552.4, "output": {"chunks": 1}},
-    {"step": 5, "node": "generate_response", "status": "ok", "duration_ms": 1144.3, "output": {"response_chars": 490}},
-    {"step": 6, "node": "compose_response", "status": "ok", "duration_ms": 1.2, "output": {"response_chars": 754}}
+    {"step": 1, "node": "receive_question", "status": "ok", "duration_ms": 0.7, "output": {}},
+    {"step": 2, "node": "select_sources", "status": "ok", "duration_ms": 1217.6, "output": {}},
+    {"step": 3, "node": "check_incidents", "status": "ok", "duration_ms": 90.6, "output": {"outcomes": ["success"]}},
+    {"step": 4, "node": "retrieve_context", "status": "ok", "duration_ms": 1733.2, "output": {"chunks": 1}},
+    {"step": 5, "node": "generate_response", "status": "ok", "duration_ms": 1923.3, "output": {"response_chars": 443}},
+    {"step": 6, "node": "compose_response", "status": "ok", "duration_ms": 2.6, "output": {"response_chars": 707}}
   ],
   "routing": [
     {"from": "receive_question", "to": "select_sources"},
@@ -211,9 +233,9 @@ grabado el 2026-12-27 sobre los datos semilla (respuesta recortada):
   ],
   "decision": {"sources": ["incidents", "documentation"], "missing": null, "truncated": false},
   "tools": [
-    {"step": 3, "tool": "incidents", "arguments": {"incident_id": 1}, "outcome": "success", "http_status": 200, "duration_ms": 19.3, "items": 1}
+    {"step": 3, "tool": "incidents", "arguments": {"incident_id": 1}, "outcome": "success", "error_code": null, "duration_ms": 86.6, "items": 1}
   ],
-  "retrieval": {"chunks": 1, "sources": [{"source_document": "returns-policy", "chunk_index": 0, "score": 0.4351}]},
+  "retrieval": {"chunks": 1, "sources": [{"source_document": "returns-policy", "chunk_index": 0, "score": 0.4247}]},
   "answer": "**Según el gestor de incidencias**\n\nLa incidencia 1 está **abierta**. … **Según la documentación** …",
   "error": null
 }
@@ -300,8 +322,9 @@ red.
 
 [`record_agent_runs.py`](../../scripts/record_agent_runs.py) ejecuta los 13 casos de
 [`cases.json`](../../data/eval/agent/cases.json), lee cada trace de la base y, si todos superan los evals, los guarda en
-[`reference_runs.json`](../../data/eval/agent/reference_runs.json). Las tools consultan por HTTP una instancia real de la API
-que arranca el script, con bases temporales y los datos semilla oficiales: no toca los datos del desarrollador.
+[`reference_runs.json`](../../data/eval/agent/reference_runs.json). El script arranca el servidor MCP y la API reales, con
+bases temporales y los datos semilla oficiales: no toca los datos del desarrollador. El único elemento simulado es el
+proveedor OAuth, para no depender de Docker.
 
 | Eval | Comprueba |
 | --- | --- |
@@ -341,12 +364,18 @@ los modelos, los prompts o la documentación.
 
 ## 9. Configuración y comandos
 
-Variables, en `services/api/.env`: las del RAG, `DATABASE_URL` para los traces (sin ella, SQLite local) y una nueva,
-opcional:
+Variables, en `services/api/.env`: las del RAG, `DATABASE_URL` para los traces (sin ella, SQLite local) y las cuatro de la
+conexión con el servidor MCP:
 
-| Variable | Por defecto | Uso |
-| --- | --- | --- |
-| `TRACKFLOW_API_URL` | `http://127.0.0.1:8000` | Dirección de la API en la que están los gestores. Recibe el token de quien pregunta. **Cámbiala si arrancas la API en otro puerto** |
+| Variable | Uso |
+| --- | --- |
+| `TRACKFLOW_MCP_URL` | Endpoint del servidor MCP, igual que su `MCP_SERVER_URL` |
+| `MCP_OAUTH_TOKEN_URL` | *Token endpoint* del proveedor OAuth |
+| `MCP_CLIENT_ID` · `MCP_CLIENT_SECRET` | Cliente OAuth del agente, con *client credentials*. El segundo es **secreto** |
+
+Van las cuatro o ninguna. Sin ninguna, el agente responde con la documentación y dice que las incidencias y el inventario
+no están conectados. Con solo algunas, o con una URL que no sea `https` (o `http` en este equipo), la API no arranca. Para
+poner en marcha el servidor MCP y Keycloak, sigue [su README](../../mcps/trackflow-mcp/README.md#2-puesta-en-marcha).
 
 Desde la raíz, con Qdrant en marcha e indexado (`docker compose up -d qdrant`; ver `docs/rag/rag-design.md`):
 
@@ -365,7 +394,7 @@ Desde `services/api`, la API (con los gestores y el agente) y los tests:
 
 ```powershell
 uv run --env-file .env uvicorn app.main:app --port 8000
-uv run pytest tests/test_agent.py tests/test_agent_tools.py tests/test_agent_endpoint.py
+uv run pytest tests/test_agent.py tests/test_agent_tools.py tests/test_agent_mcp_client.py tests/test_agent_endpoint.py
 ```
 
 ## 10. Decisiones
@@ -374,13 +403,16 @@ uv run pytest tests/test_agent.py tests/test_agent_tools.py tests/test_agent_end
 | --- | --- |
 | Agente en `services/api/app/agent/` y no en `agents/` | Lo sirve la API y usa su base, su autenticación y su entorno |
 | Endpoint nuevo en vez de cambiar `/knowledge/query` | El backoffice depende de su contrato |
-| Gestores por HTTP y no llamando a sus funciones | Pasa por su contrato, su autenticación y sus errores, y seguirá valiendo si se separan de la API |
-| Token de quien pregunta en vez de una cuenta de servicio | El agente nunca ve más que esa persona; sin secretos nuevos |
-| *Tool calling* con el SDK de OpenAI, sin `bind_tools` ni `ToolNode` | Ya se usa ese SDK. `ToolNode` exige un estado de mensajes de LangChain y `bind_tools`, otra dependencia |
+| Gestores a través del servidor MCP, sin otra vía | Un único sitio con el contrato, los permisos y el registro, para este agente y para cualquier otro cliente |
+| Identidad propia del agente en vez del token de quien pregunta | El token de la API no sirve para el servidor MCP, y MCP prohíbe reenviar tokens de otro servicio |
+| Scopes de solo lectura fijos en el código | Ni un cambio en el servidor ni una pregunta manipulada le dan permiso para escribir |
+| *Client credentials* propio y no el proveedor OAuth del SDK de MCP | El del SDK pide todos los scopes que anuncia el servidor y envía el secreto al emisor que el servidor diga |
+| Una sesión MCP por nodo | Las consultas de una misma pregunta comparten conexión; no hay nada que mantener entre preguntas |
+| *Tool calling* con el SDK de OpenAI, sin `bind_tools` ni `ToolNode` | Ya se usa ese SDK. El modelo elige la fuente, no la tool MCP: así no ve las de escritura |
 | Las tools se ejecutan en nodos, no en un bucle del modelo | Orden y número de consultas acotados y visibles en el trace |
 | `tool_choice="auto"` | Con `required`, este modelo pide una sola función aunque hagan falta dos |
 | Datos operativos redactados por código | No se pueden inventar y no salen hacia el gateway, salvo la categoría en las preguntas mixtas |
-| `httpx2` pasa de dependencia de desarrollo a dependencia directa | Ya estaba instalado (lo usa `openai`): no añade ningún paquete |
+| `langchain-mcp-adapters` y `httpx` como dependencias directas | El adaptador oficial de LangChain para MCP, y el cliente HTTP que usa |
 | Traces en la base existente, en su propia tabla | Sin infraestructura nueva; mismo patrón que `telemetry_events`. |
 | Checkpoints en memoria | Cada pregunta es independiente: nada que reanudar tras un reinicio |
 | Si el trace no se guarda, la respuesta se devuelve igual | La observabilidad no debe tumbar el servicio; `trace_stored` lo dice |
@@ -391,9 +423,11 @@ uv run pytest tests/test_agent.py tests/test_agent_tools.py tests/test_agent_end
 - **La documentación no tiene procedimientos de incidencias.** Cubre devoluciones, SLA, transportistas y tarifas. Ante «¿qué
   procedimiento aplica a la incidencia…?» da lo relacionado y reconoce que no hay uno específico.
 - La respuesta sobre una incidencia no incluye su título ni su descripción: están en el gestor.
-- El agente se llama a sí mismo por HTTP: cada consulta ocupa otro hilo de la API. Con muchas preguntas simultáneas, una
-  consulta podría esperar hasta el timeout y acabar en `unavailable`.
-- El timeout es por fase, no total: una fuente que enviara datos muy despacio podría superar los 5 s.
+- **Solo lee.** No crea incidencias ni cambia su estado, aunque el servidor MCP sí pueda.
+- Para los datos operativos hacen falta tres procesos más: el servidor MCP, el proveedor OAuth y la API. Si la API que
+  consulta el servidor es la misma que ejecuta el agente, cada consulta ocupa otro de sus hilos: con muchas preguntas
+  simultáneas podría agotarse el tiempo y acabar en `unavailable`.
+- **En Docker no consulta incidencias ni stock:** el servidor MCP no está en `docker-compose.yml`. Lo dice en la respuesta.
 - Si se supera el límite del gateway, el router falla al momento, pero `retrieve()` y `generate_answer()` conservan los
   reintentos del Hito 7 y pueden tardar 60 s más.
 - Los checkpoints son de un solo proceso y los traces no caducan; solo se consultan por consola.
@@ -401,7 +435,7 @@ uv run pytest tests/test_agent.py tests/test_agent_tools.py tests/test_agent_end
 
 ## 12. Cómo ampliarlo
 
-- **Otra fuente operativa:** su contrato y su función de consulta con `OperationalApi`, su entrada en `FUNCTIONS`
-  (`routing.py`), su nodo y sus aristas, y su redacción en `answers.py`.
+- **Otra fuente operativa:** su tool y su scope en el servidor MCP, su función de consulta con `McpTools`, su entrada en
+  `FUNCTIONS` (`routing.py`), su nodo y sus aristas, y su redacción en `answers.py`.
 - **Casos de eval:** añádelos a `cases.json` o `routing_cases.json` y vuelve a ejecutar los scripts.
 - **Conversaciones:** checkpointer duradero y un `thread_id` por conversación, separado del `trace_id`.

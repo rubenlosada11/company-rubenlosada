@@ -39,7 +39,8 @@ Esta carpeta contiene la **documentación transversal** del monorepo: guías de 
   4Geeks, Qdrant (`trackflow_knowledge`, coseno, idempotencia), umbral, Recall@3, `POST /knowledge/query`, interfaz
   `/conocimiento`, tests y configuración.
 - [`agent/langgraph-agent.md`](./agent/langgraph-agent.md) — **agente de soporte con LangGraph**: grafo, enrutamiento entre
-  el RAG y las tools de solo lectura de incidencias e inventario, contratos, timeout y fallback, traces (`agent_traces`),
+  el RAG y las tools de solo lectura de incidencias e inventario (a través del
+  [servidor MCP](../mcps/trackflow-mcp/README.md)), contratos, timeout y fallback, traces (`agent_traces`),
   `POST /agent/query`, evals, configuración y limitaciones.
 - [`telemetry/nightly-export.md`](./telemetry/nightly-export.md) — proceso nocturno de telemetría (DEV-53): script
   independiente de la API que exporta el día a CSV y lanza el pipeline en un subprocess, tabla `job_runs` (máquina de

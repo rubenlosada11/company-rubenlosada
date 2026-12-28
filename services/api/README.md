@@ -547,8 +547,9 @@ caídos, configuración ausente).
 
 `POST /agent/query` (router [`app/routes/agent.py`](./app/routes/agent.py), con login) recibe `{"question": "..."}` y
 ejecuta el grafo de [`app/agent/`](./app/agent/). El agente decide qué necesita la pregunta: la documentación (RAG), el
-gestor de incidencias, el inventario o varias fuentes. Los gestores se consultan por HTTP, solo con `GET`, con 5 s de
-timeout y con el token de quien pregunta.
+gestor de incidencias, el inventario o varias fuentes. Los gestores se consultan a través del
+[servidor MCP](../../mcps/trackflow-mcp/README.md), con la identidad OAuth del agente, solo en lectura y con 10 s de
+timeout.
 
 Devuelve `answer`, `status`, `trace_id` y `trace_stored`. `status` es `answered`, `partial`, `not_found`, `unavailable` (no
 se ha podido consultar la fuente), `needs_details` (falta el número de la incidencia o el producto) o `no_context`. Errores:
@@ -558,9 +559,10 @@ se ha podido consultar la fuente), `needs_details` (falta el número de la incid
   [`migrations/20261227120000_agent_traces.sql`](./migrations/20261227120000_agent_traces.sql) y
   [`migrations/20261227230000_agent_traces_status.sql`](./migrations/20261227230000_agent_traces_status.sql). Consulta:
   `uv run --env-file .env python -m app.agent.trace_store [trace_id]`.
-- **Configuración:** la del RAG y, si la API no está en el puerto 8000, `TRACKFLOW_API_URL`.
-- **Tests:** `uv run pytest tests/test_agent.py tests/test_agent_tools.py tests/test_agent_endpoint.py`. Diseño, tools,
-  formato del trace y evals:
+- **Configuración:** la del RAG y las cuatro variables del servidor MCP: `TRACKFLOW_MCP_URL`, `MCP_OAUTH_TOKEN_URL`,
+  `MCP_CLIENT_ID` y `MCP_CLIENT_SECRET`. Sin ellas, el agente responde solo con la documentación.
+- **Tests:** `uv run pytest tests/test_agent.py tests/test_agent_tools.py tests/test_agent_mcp_client.py
+  tests/test_agent_endpoint.py`. Diseño, tools, formato del trace y evals:
   [`docs/agent/langgraph-agent.md`](../../docs/agent/langgraph-agent.md).
 
 ## Procesos en segundo plano (job runner)

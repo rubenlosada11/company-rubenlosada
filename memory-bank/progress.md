@@ -6,7 +6,12 @@
 
 ## Estado actual (resumen)
 
-- **Rama de trabajo:** ninguna abierta; último trabajo fusionado, PR #40 (`main` @ `fdac5fe`).
+- **Rama de trabajo:** `feature/mcp-oauth-tools`, con la PR hacia `main` pendiente de revisión del desarrollador. Último
+  trabajo fusionado: PR #41 (`main` @ `7640bb8`).
+- **Servidor MCP con OAuth** (práctica sin número de hito): [`mcps/trackflow-mcp/`](../mcps/trackflow-mcp/README.md) expone
+  el gestor de incidencias (consultar, registrar, cambiar de estado) y el inventario (solo lectura) con FastMCP, Streamable
+  HTTP y tokens validados con MCP Auth. El agente de soporte deja de llamar a la API y es un cliente MCP con identidad
+  propia y permisos de lectura. Sin cambios en las APIs de negocio, en Docker ni en la base de datos.
 - **Agente de soporte con LangGraph — Parte 2, herramientas externas** (práctica sin número de hito): el agente decide si
   la pregunta necesita el RAG, el gestor de incidencias, el inventario o varios (*tool calling* del modelo de generación) y
   consulta los gestores reales por HTTP, solo con `GET`, 5 s de timeout y el token de quien pregunta. Si una fuente falla o
@@ -1887,10 +1892,30 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
 - **Cierre (2026-12-28):** PR #40 fusionada (`fdac5fe`) y migración aplicada en Supabase: admite los cuatro estados nuevos y
   rechaza uno desconocido (probado con inserciones deshechas); filas, RLS y permisos iguales. Ficha de Notion creada.
 
+### 2026-12-28 — Servidor MCP con OAuth para herramientas de TrackFlow (rama `feature/mcp-oauth-tools`)
+
+- **Hecho:** servidor con 6 tools y 4 scopes, metadatos del recurso protegido, 401 y 403 estándar, inventario de solo lectura
+  en tres niveles, códigos de error propios y registro sin datos sensibles; realm de Keycloak de pruebas; cliente MCP del
+  agente (`app/agent/mcp_client.py`), con `operational_api.py` borrado, el resultado `not_configured` y el formato 3 del trace
+  (`error_code`); `scripts/temporary_api.py`; corridas de referencia del agente regrabadas a través del servidor real (13 de
+  13).
+- **Verificado:** 165 tests del servidor (4 contra la API real), 2.138 de la API y 25 omitidos, 143 de `tests/pipelines` y 2 omitidos (40
+  evals del agente), y 196 de `scripts/tests` y el paquete de análisis. `uv lock --check` en los dos proyectos y `/health`
+  correctos, también sin las variables MCP.
+- **Pruebas reales:** con Keycloak, una dirección pública HTTPS temporal y MCP Inspector 2.21.0 (login con PKCE,
+  consentimiento, las 6 tools, creación y cambios de estado, errores y permisos insuficientes), y el agente de punta a punta
+  con los modelos del gateway. Tabla en el README del servidor, §10. Datos semilla temporales: ni Supabase ni la base local.
+- **Encontrado al probar:** uvicorn cerraba a los 5 s las conexiones inactivas y el Inspector fallaba detrás del túnel (ahora
+  75 s); el 403 de `mcpauth` no decía qué scope faltaba; los túneles rápidos de Cloudflare no publicaron el nombre en cinco
+  intentos y se usó `localhost.run`.
+- **Pendiente:** revisión y fusión de la PR; ficha de Notion.
+
 ## Trabajo pendiente
 
 **Manual del desarrollador (no se puede automatizar ni simular)**
 
+- Servidor MCP: crear la cuenta de servicio y rellenar los `.env` (README del servidor, §2). Hasta entonces, el agente
+  responde con la documentación y dice que las incidencias y el inventario no están conectados.
 - DEV-53: instalar el `cron` (`docs/telemetry/nightly-export.md` §10) cuando el backend se despliegue.
 
 - Opcional: rehacer la captura del website (`uis/website/screenshots/screenshot website.png`), que se hizo con 4
@@ -1900,6 +1925,9 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
 - Tras fusionar cada PR, actualizar la rama local: `git checkout main` y `git pull`.
 
 **Decisiones abiertas (requieren confirmación; ver `projectbrief.md`)**
+
+- Servidor MCP: añadirlo a Docker con un proveedor OAuth definitivo. En los contenedores, el agente ha perdido la consulta
+  de incidencias e inventario que tenía en desarrollo.
 
 - Predicción de ventas: confirmar qué es «K2 Score» (se reporta el K² de D'Agostino-Pearson de los residuos y el R²
   aparte). `CONTEXT.es.md` dice ~9 M€ de facturación anual y el dataset del BRIEFING da 16,2 M€ en 2025 (no se ha
@@ -2023,3 +2051,5 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
     Notion creada. Parte 2 fusionada (PR #40, `fdac5fe`), con su migración aplicada y su ficha. Pendiente, sin fecha:
     conversaciones, retención de traces y procedimientos de incidencias en la base de conocimiento
     (`docs/agent/langgraph-agent.md` §11).
+22. Servidor MCP con OAuth: PR pendiente de revisión. Después: ficha de Notion, `mcpauth` estable cuando publique los
+    metadatos del recurso, y despliegue (decisión de infraestructura).
