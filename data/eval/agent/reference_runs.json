@@ -1,15 +1,15 @@
 {
-  "recorded_at": "2026-12-27T22:41:04+00:00",
+  "recorded_at": "2026-12-28T20:59:37+00:00",
   "langgraph": "1.3.6",
   "runs": [
     {
       "case_id": "return-window",
       "evidence": null,
       "trace": {
-        "schema_version": 2,
-        "trace_id": "bb2b32d2-2f68-4d17-9332-dc50dea50f61",
-        "started_at": "2026-12-27T22:40:53.342+00:00",
-        "duration_ms": 3961.6,
+        "schema_version": 3,
+        "trace_id": "d7d64992-7a57-4c18-abc7-db5baef96492",
+        "started_at": "2026-12-28T20:59:19.747+00:00",
+        "duration_ms": 4314.7,
         "status": "answered",
         "question": {
           "sha256": "6bda3b58cc9ffbaa",
@@ -20,21 +20,21 @@
             "step": 1,
             "node": "receive_question",
             "status": "ok",
-            "duration_ms": 3.6,
+            "duration_ms": 3.3,
             "output": {}
           },
           {
             "step": 2,
             "node": "select_sources",
             "status": "ok",
-            "duration_ms": 1710.9,
+            "duration_ms": 1724.8,
             "output": {}
           },
           {
             "step": 3,
             "node": "retrieve_context",
             "status": "ok",
-            "duration_ms": 1073.4,
+            "duration_ms": 1208.3,
             "output": {
               "chunks": 5
             }
@@ -43,9 +43,9 @@
             "step": 4,
             "node": "generate_response",
             "status": "ok",
-            "duration_ms": 1147.5,
+            "duration_ms": 1349.2,
             "output": {
-              "response_chars": 172
+              "response_chars": 150
             }
           }
         ],
@@ -105,7 +105,7 @@
             }
           ]
         },
-        "answer": "La ventana estándar de devolución es de 30 días desde la entrega, salvo que la marca haya configurado una ventana distinta en su contrato.\n\nFuente: Política de Devoluciones",
+        "answer": "La ventana estándar es de 30 días desde la entrega, salvo que la marca haya configurado una distinta en su contrato.\n\nFuente: Política de Devoluciones",
         "error": null
       }
     },
@@ -113,10 +113,10 @@
       "case_id": "sla-compensation",
       "evidence": null,
       "trace": {
-        "schema_version": 2,
-        "trace_id": "538a4e69-f5b6-4609-802d-9fa4a7c8045d",
-        "started_at": "2026-12-27T22:40:53.348+00:00",
-        "duration_ms": 3955.5,
+        "schema_version": 3,
+        "trace_id": "6cfe51f9-a549-4c73-ba44-2afc2b558fbf",
+        "started_at": "2026-12-28T20:59:19.755+00:00",
+        "duration_ms": 4330.1,
         "status": "answered",
         "question": {
           "sha256": "82dc58e6083e4cdc",
@@ -127,21 +127,21 @@
             "step": 1,
             "node": "receive_question",
             "status": "ok",
-            "duration_ms": 2.3,
+            "duration_ms": 3.1,
             "output": {}
           },
           {
             "step": 2,
             "node": "select_sources",
             "status": "ok",
-            "duration_ms": 1727.4,
+            "duration_ms": 1804.7,
             "output": {}
           },
           {
             "step": 3,
             "node": "retrieve_context",
             "status": "ok",
-            "duration_ms": 1002.5,
+            "duration_ms": 1135.8,
             "output": {
               "chunks": 3
             }
@@ -150,7 +150,7 @@
             "step": 4,
             "node": "generate_response",
             "status": "ok",
-            "duration_ms": 1202.4,
+            "duration_ms": 1358.5,
             "output": {
               "response_chars": 228
             }
@@ -210,10 +210,10 @@
       "case_id": "out-of-domain",
       "evidence": null,
       "trace": {
-        "schema_version": 2,
-        "trace_id": "033f612b-233d-4152-a290-2d41b16023e5",
-        "started_at": "2026-12-27T22:40:53.352+00:00",
-        "duration_ms": 2753.7,
+        "schema_version": 3,
+        "trace_id": "c4bf2681-0311-45a4-8e2b-e0a7d9deaa83",
+        "started_at": "2026-12-28T20:59:19.762+00:00",
+        "duration_ms": 2958.8,
         "status": "no_context",
         "question": {
           "sha256": "d699d9a1b6461536",
@@ -224,28 +224,28 @@
             "step": 1,
             "node": "receive_question",
             "status": "ok",
-            "duration_ms": 2.1,
+            "duration_ms": 3.1,
             "output": {}
           },
           {
             "step": 2,
             "node": "select_sources",
             "status": "ok",
-            "duration_ms": 1712.6,
+            "duration_ms": 1650.7,
             "output": {}
           },
           {
             "step": 3,
             "node": "retrieve_context",
             "status": "ok",
-            "duration_ms": 1022.5,
+            "duration_ms": 1286.0,
             "output": {}
           },
           {
             "step": 4,
             "node": "no_context_response",
             "status": "ok",
-            "duration_ms": 1.9,
+            "duration_ms": 2.0,
             "output": {
               "response_chars": 226
             }
@@ -289,10 +289,10 @@
       "case_id": "empty-question",
       "evidence": null,
       "trace": {
-        "schema_version": 2,
-        "trace_id": "442c6433-b534-411c-b764-6433eea588d5",
-        "started_at": "2026-12-27T22:40:53.357+00:00",
-        "duration_ms": 17.1,
+        "schema_version": 3,
+        "trace_id": "9ed3b92e-ba72-4a0f-9c14-25ab465fe6bb",
+        "started_at": "2026-12-28T20:59:19.769+00:00",
+        "duration_ms": 17.3,
         "status": "invalid_question",
         "question": {
           "sha256": "e3b0c44298fc1c14",
@@ -303,7 +303,7 @@
             "step": 1,
             "node": "receive_question",
             "status": "ok",
-            "duration_ms": 2.7,
+            "duration_ms": 3.6,
             "output": {
               "error": "invalid_question"
             }
@@ -312,7 +312,7 @@
             "step": 2,
             "node": "handle_invalid_question",
             "status": "ok",
-            "duration_ms": 1.5,
+            "duration_ms": 2.0,
             "output": {
               "response_chars": 79
             }
@@ -338,10 +338,10 @@
       "case_id": "returns-policy",
       "evidence": null,
       "trace": {
-        "schema_version": 2,
-        "trace_id": "12d04905-bb2b-4812-a6d4-6cf5955787dd",
-        "started_at": "2026-12-27T22:40:53.391+00:00",
-        "duration_ms": 4441.0,
+        "schema_version": 3,
+        "trace_id": "aaee24c7-ddf0-4285-ae9a-d7f5b763f9dc",
+        "started_at": "2026-12-28T20:59:19.811+00:00",
+        "duration_ms": 4822.6,
         "status": "answered",
         "question": {
           "sha256": "9eb2c2fd9308e6d6",
@@ -352,21 +352,21 @@
             "step": 1,
             "node": "receive_question",
             "status": "ok",
-            "duration_ms": 0.4,
+            "duration_ms": 0.7,
             "output": {}
           },
           {
             "step": 2,
             "node": "select_sources",
             "status": "ok",
-            "duration_ms": 1664.6,
+            "duration_ms": 1867.6,
             "output": {}
           },
           {
             "step": 3,
             "node": "retrieve_context",
             "status": "ok",
-            "duration_ms": 1060.3,
+            "duration_ms": 1134.0,
             "output": {
               "chunks": 5
             }
@@ -375,9 +375,9 @@
             "step": 4,
             "node": "generate_response",
             "status": "ok",
-            "duration_ms": 1713.8,
+            "duration_ms": 1817.4,
             "output": {
-              "response_chars": 560
+              "response_chars": 559
             }
           }
         ],
@@ -437,7 +437,7 @@
             }
           ]
         },
-        "answer": "El cliente final solicita la devolución en el portal de la marca. Si el motivo cumple las reglas configuradas por la marca, TrackFlow genera automáticamente la etiqueta; al llegar al almacén, el producto se inspecciona y clasifica como apto para reventa, apto para reacondicionar o no apto. TrackFlow ejecuta la logística según las reglas de la marca, pero no reacondiciona ni revende productos por cuenta propia. El envío de vuelta lo paga la marca, salvo que se deba a un error de TrackFlow, en cuyo caso lo asume TrackFlow.\n\nFuente: Política de Devoluciones",
+        "answer": "El cliente final solicita la devolución en el portal de la marca. Si el motivo cumple las reglas configuradas por la marca, TrackFlow genera automáticamente la etiqueta; al llegar al almacén, el producto se inspecciona y clasifica como apto para reventa, apto para reacondicionar o no apto. TrackFlow ejecuta la logística según las reglas de la marca; no reacondiciona ni revende por cuenta propia. El envío de vuelta lo paga la marca, salvo que la devolución se deba a un error de TrackFlow, en cuyo caso lo asume TrackFlow.\n\nFuente: Política de Devoluciones",
         "error": null
       }
     },
@@ -453,10 +453,10 @@
         "updated_at": "2024-01-10T00:00:00Z"
       },
       "trace": {
-        "schema_version": 2,
-        "trace_id": "12cb2112-dd01-4edc-8c5d-782759bbde41",
-        "started_at": "2026-12-27T22:40:56.201+00:00",
-        "duration_ms": 933.8,
+        "schema_version": 3,
+        "trace_id": "7732d1c0-6796-4957-9602-ef616c25c0ac",
+        "started_at": "2026-12-28T20:59:22.866+00:00",
+        "duration_ms": 1431.2,
         "status": "answered",
         "question": {
           "sha256": "cac14e0f9182aab0",
@@ -467,21 +467,21 @@
             "step": 1,
             "node": "receive_question",
             "status": "ok",
-            "duration_ms": 0.4,
+            "duration_ms": 0.7,
             "output": {}
           },
           {
             "step": 2,
             "node": "select_sources",
             "status": "ok",
-            "duration_ms": 904.4,
+            "duration_ms": 1004.1,
             "output": {}
           },
           {
             "step": 3,
             "node": "check_incidents",
             "status": "ok",
-            "duration_ms": 26.6,
+            "duration_ms": 420.5,
             "output": {
               "outcomes": [
                 "success"
@@ -492,7 +492,7 @@
             "step": 4,
             "node": "compose_response",
             "status": "ok",
-            "duration_ms": 1.0,
+            "duration_ms": 1.7,
             "output": {
               "response_chars": 221
             }
@@ -527,8 +527,8 @@
               "incident_id": 12
             },
             "outcome": "success",
-            "http_status": 200,
-            "duration_ms": 25.9,
+            "error_code": null,
+            "duration_ms": 417.2,
             "items": 1
           }
         ],
@@ -541,10 +541,10 @@
       "case_id": "incident-not-found",
       "evidence": null,
       "trace": {
-        "schema_version": 2,
-        "trace_id": "ec6cee95-5197-482f-8221-93cc8e08df92",
-        "started_at": "2026-12-27T22:40:57.166+00:00",
-        "duration_ms": 1066.7,
+        "schema_version": 3,
+        "trace_id": "e9e55eb3-0335-4343-ac7f-da04693f1f29",
+        "started_at": "2026-12-28T20:59:24.077+00:00",
+        "duration_ms": 1161.1,
         "status": "not_found",
         "question": {
           "sha256": "a086c73a38da0003",
@@ -555,21 +555,21 @@
             "step": 1,
             "node": "receive_question",
             "status": "ok",
-            "duration_ms": 0.4,
+            "duration_ms": 1.2,
             "output": {}
           },
           {
             "step": 2,
             "node": "select_sources",
             "status": "ok",
-            "duration_ms": 1044.2,
+            "duration_ms": 1066.4,
             "output": {}
           },
           {
             "step": 3,
             "node": "check_incidents",
             "status": "ok",
-            "duration_ms": 19.4,
+            "duration_ms": 88.7,
             "output": {
               "outcomes": [
                 "not_found"
@@ -580,7 +580,7 @@
             "step": 4,
             "node": "compose_response",
             "status": "ok",
-            "duration_ms": 1.0,
+            "duration_ms": 1.9,
             "output": {
               "response_chars": 54
             }
@@ -615,8 +615,8 @@
               "incident_id": 482
             },
             "outcome": "not_found",
-            "http_status": 404,
-            "duration_ms": 18.6,
+            "error_code": "incident_not_found",
+            "duration_ms": 83.1,
             "items": 0
           }
         ],
@@ -637,10 +637,10 @@
         "updated_at": "2024-01-08T00:00:00Z"
       },
       "trace": {
-        "schema_version": 2,
-        "trace_id": "4ce8ff5a-21fb-4201-9b62-4d84072c19d3",
-        "started_at": "2026-12-27T22:40:57.359+00:00",
-        "duration_ms": 2855.5,
+        "schema_version": 3,
+        "trace_id": "95f0915c-d28e-4f16-bc44-f2d5e016ce2a",
+        "started_at": "2026-12-28T20:59:24.128+00:00",
+        "duration_ms": 4970.4,
         "status": "answered",
         "question": {
           "sha256": "fdc51ec62323c348",
@@ -651,21 +651,21 @@
             "step": 1,
             "node": "receive_question",
             "status": "ok",
-            "duration_ms": 0.4,
+            "duration_ms": 0.7,
             "output": {}
           },
           {
             "step": 2,
             "node": "select_sources",
             "status": "ok",
-            "duration_ms": 1136.0,
+            "duration_ms": 1217.6,
             "output": {}
           },
           {
             "step": 3,
             "node": "check_incidents",
             "status": "ok",
-            "duration_ms": 20.0,
+            "duration_ms": 90.6,
             "output": {
               "outcomes": [
                 "success"
@@ -676,7 +676,7 @@
             "step": 4,
             "node": "retrieve_context",
             "status": "ok",
-            "duration_ms": 552.4,
+            "duration_ms": 1733.2,
             "output": {
               "chunks": 1
             }
@@ -685,18 +685,18 @@
             "step": 5,
             "node": "generate_response",
             "status": "ok",
-            "duration_ms": 1144.3,
+            "duration_ms": 1923.3,
             "output": {
-              "response_chars": 490
+              "response_chars": 443
             }
           },
           {
             "step": 6,
             "node": "compose_response",
             "status": "ok",
-            "duration_ms": 1.2,
+            "duration_ms": 2.6,
             "output": {
-              "response_chars": 754
+              "response_chars": 707
             }
           }
         ],
@@ -738,8 +738,8 @@
               "incident_id": 1
             },
             "outcome": "success",
-            "http_status": 200,
-            "duration_ms": 19.3,
+            "error_code": null,
+            "duration_ms": 86.6,
             "items": 1
           }
         ],
@@ -749,11 +749,11 @@
             {
               "source_document": "returns-policy",
               "chunk_index": 0,
-              "score": 0.4351
+              "score": 0.4247
             }
           ]
         },
-        "answer": "**Según el gestor de incidencias**\n\nLa incidencia 1 está **abierta**.\n- Categoría: Problema en una devolución\n- Sede: Zaragoza — Oficina\n- Origen: Cliente\n- Registrada: 08/01/2024 00:00 UTC\n- Última actualización: 08/01/2024 00:00 UTC\n\n**Según la documentación**\n\nPara una incidencia con una devolución, el proceso estándar documentado es: el cliente final solicita la devolución en el portal de la marca; TrackFlow genera la etiqueta automáticamente si el motivo está dentro de las reglas configuradas por el cliente; y, al llegar al almacén, un operativo inspecciona y clasifica el producto. No tengo información en la documentación sobre un procedimiento específico para gestionar incidencias durante una devolución.  \nFuente: Política de Devoluciones",
+        "answer": "**Según el gestor de incidencias**\n\nLa incidencia 1 está **abierta**.\n- Categoría: Problema en una devolución\n- Sede: Zaragoza — Oficina\n- Origen: Cliente\n- Registrada: 08/01/2024 00:00 UTC\n- Última actualización: 08/01/2024 00:00 UTC\n\n**Según la documentación**\n\nPara una devolución estándar, el cliente final la solicita en el portal de la marca; TrackFlow genera la etiqueta automáticamente si el motivo está dentro de las reglas configuradas por el cliente. Al llegar al almacén, un operativo inspecciona y clasifica el producto. No tengo esa información en la documentación para determinar el procedimiento ante una incidencia concreta: falta el detalle del problema.  \nFuente: Política de Devoluciones",
         "error": null
       }
     },
@@ -773,10 +773,10 @@
         }
       },
       "trace": {
-        "schema_version": 2,
-        "trace_id": "0ead5bc3-fc9f-447a-a0f8-d885b23b0de1",
-        "started_at": "2026-12-27T22:40:57.349+00:00",
-        "duration_ms": 1090.0,
+        "schema_version": 3,
+        "trace_id": "c1c9dcec-7479-4fd5-8844-1186d9159c07",
+        "started_at": "2026-12-28T20:59:24.333+00:00",
+        "duration_ms": 1330.7,
         "status": "answered",
         "question": {
           "sha256": "a7579920d1eeb298",
@@ -787,21 +787,21 @@
             "step": 1,
             "node": "receive_question",
             "status": "ok",
-            "duration_ms": 0.4,
+            "duration_ms": 0.5,
             "output": {}
           },
           {
             "step": 2,
             "node": "select_sources",
             "status": "ok",
-            "duration_ms": 1059.4,
+            "duration_ms": 1234.2,
             "output": {}
           },
           {
             "step": 3,
             "node": "check_stock",
             "status": "ok",
-            "duration_ms": 26.8,
+            "duration_ms": 92.2,
             "output": {
               "outcomes": [
                 "success"
@@ -812,7 +812,7 @@
             "step": 4,
             "node": "compose_response",
             "status": "ok",
-            "duration_ms": 1.4,
+            "duration_ms": 1.5,
             "output": {
               "response_chars": 152
             }
@@ -848,8 +848,8 @@
               "warehouse": "ZGZ"
             },
             "outcome": "success",
-            "http_status": 200,
-            "duration_ms": 26.1,
+            "error_code": null,
+            "duration_ms": 80.1,
             "items": 1
           }
         ],
@@ -862,10 +862,10 @@
       "case_id": "missing-incident-number",
       "evidence": null,
       "trace": {
-        "schema_version": 2,
-        "trace_id": "3065ce48-5bcb-42af-bdc2-9c005022f418",
-        "started_at": "2026-12-27T22:40:57.841+00:00",
-        "duration_ms": 892.7,
+        "schema_version": 3,
+        "trace_id": "1dc6443d-1a2a-4382-a157-f61edcc180b4",
+        "started_at": "2026-12-28T20:59:24.654+00:00",
+        "duration_ms": 947.6,
         "status": "needs_details",
         "question": {
           "sha256": "f635efefc8acf8f9",
@@ -876,21 +876,21 @@
             "step": 1,
             "node": "receive_question",
             "status": "ok",
-            "duration_ms": 0.4,
+            "duration_ms": 0.7,
             "output": {}
           },
           {
             "step": 2,
             "node": "select_sources",
             "status": "ok",
-            "duration_ms": 889.8,
+            "duration_ms": 940.3,
             "output": {}
           },
           {
             "step": 3,
             "node": "ask_for_details",
             "status": "ok",
-            "duration_ms": 1.0,
+            "duration_ms": 3.8,
             "output": {
               "response_chars": 86
             }
@@ -921,10 +921,10 @@
       "case_id": "incidents-down",
       "evidence": null,
       "trace": {
-        "schema_version": 2,
-        "trace_id": "460775a7-2995-4048-9ff0-40e9368d2a64",
-        "started_at": "2026-12-27T22:40:58.243+00:00",
-        "duration_ms": 2922.6,
+        "schema_version": 3,
+        "trace_id": "5a4ad7bf-2a91-4987-97a0-5b962f9cf0a1",
+        "started_at": "2026-12-28T20:59:25.260+00:00",
+        "duration_ms": 3141.0,
         "status": "unavailable",
         "question": {
           "sha256": "cac14e0f9182aab0",
@@ -935,21 +935,21 @@
             "step": 1,
             "node": "receive_question",
             "status": "ok",
-            "duration_ms": 0.4,
+            "duration_ms": 1.5,
             "output": {}
           },
           {
             "step": 2,
             "node": "select_sources",
             "status": "ok",
-            "duration_ms": 883.3,
+            "duration_ms": 1065.9,
             "output": {}
           },
           {
             "step": 3,
             "node": "check_incidents",
             "status": "error",
-            "duration_ms": 2035.7,
+            "duration_ms": 2066.9,
             "output": {
               "outcomes": [
                 "connection_error"
@@ -960,7 +960,7 @@
             "step": 4,
             "node": "compose_response",
             "status": "ok",
-            "duration_ms": 1.7,
+            "duration_ms": 2.5,
             "output": {
               "response_chars": 106
             }
@@ -995,8 +995,8 @@
               "incident_id": 12
             },
             "outcome": "connection_error",
-            "http_status": null,
-            "duration_ms": 2034.2,
+            "error_code": "mcp_unreachable",
+            "duration_ms": 2065.3,
             "items": 0
           }
         ],
@@ -1009,10 +1009,10 @@
       "case_id": "incidents-timeout",
       "evidence": null,
       "trace": {
-        "schema_version": 2,
-        "trace_id": "5b7a715a-4f4a-4f2e-b4ed-f492fd3a0bde",
-        "started_at": "2026-12-27T22:40:58.448+00:00",
-        "duration_ms": 5732.9,
+        "schema_version": 3,
+        "trace_id": "e59eeffa-4999-4207-9dc7-c96fe55bcf7b",
+        "started_at": "2026-12-28T20:59:25.639+00:00",
+        "duration_ms": 11028.7,
         "status": "unavailable",
         "question": {
           "sha256": "cac14e0f9182aab0",
@@ -1030,14 +1030,14 @@
             "step": 2,
             "node": "select_sources",
             "status": "ok",
-            "duration_ms": 721.5,
+            "duration_ms": 1013.5,
             "output": {}
           },
           {
             "step": 3,
             "node": "check_incidents",
             "status": "error",
-            "duration_ms": 5008.3,
+            "duration_ms": 10008.0,
             "output": {
               "outcomes": [
                 "timeout"
@@ -1048,7 +1048,7 @@
             "step": 4,
             "node": "compose_response",
             "status": "ok",
-            "duration_ms": 1.2,
+            "duration_ms": 1.8,
             "output": {
               "response_chars": 111
             }
@@ -1083,8 +1083,8 @@
               "incident_id": 12
             },
             "outcome": "timeout",
-            "http_status": null,
-            "duration_ms": 5007.0,
+            "error_code": "mcp_timeout",
+            "duration_ms": 10006.8,
             "items": 0
           }
         ],
@@ -1097,10 +1097,10 @@
       "case_id": "mixed-incidents-down",
       "evidence": null,
       "trace": {
-        "schema_version": 2,
-        "trace_id": "96f7c2ac-bcd6-4b99-9262-f51c2023013e",
-        "started_at": "2026-12-27T22:40:58.763+00:00",
-        "duration_ms": 4050.7,
+        "schema_version": 3,
+        "trace_id": "d047aa56-1651-460b-9c99-cb62f2fc0c6f",
+        "started_at": "2026-12-28T20:59:25.679+00:00",
+        "duration_ms": 4490.0,
         "status": "partial",
         "question": {
           "sha256": "807290145da4fb97",
@@ -1111,21 +1111,21 @@
             "step": 1,
             "node": "receive_question",
             "status": "ok",
-            "duration_ms": 0.4,
+            "duration_ms": 0.7,
             "output": {}
           },
           {
             "step": 2,
             "node": "select_sources",
             "status": "ok",
-            "duration_ms": 840.0,
+            "duration_ms": 1113.1,
             "output": {}
           },
           {
             "step": 3,
             "node": "check_incidents",
             "status": "error",
-            "duration_ms": 2058.1,
+            "duration_ms": 2039.8,
             "output": {
               "outcomes": [
                 "connection_error"
@@ -1136,7 +1136,7 @@
             "step": 4,
             "node": "retrieve_context",
             "status": "ok",
-            "duration_ms": 340.6,
+            "duration_ms": 370.0,
             "output": {
               "chunks": 3
             }
@@ -1145,18 +1145,18 @@
             "step": 5,
             "node": "generate_response",
             "status": "ok",
-            "duration_ms": 807.4,
+            "duration_ms": 961.9,
             "output": {
-              "response_chars": 207
+              "response_chars": 227
             }
           },
           {
             "step": 6,
             "node": "compose_response",
             "status": "ok",
-            "duration_ms": 2.2,
+            "duration_ms": 1.4,
             "output": {
-              "response_chars": 378
+              "response_chars": 398
             }
           }
         ],
@@ -1198,8 +1198,8 @@
               "incident_id": 1
             },
             "outcome": "connection_error",
-            "http_status": null,
-            "duration_ms": 2056.2,
+            "error_code": "mcp_unreachable",
+            "duration_ms": 2038.3,
             "items": 0
           }
         ],
@@ -1223,7 +1223,7 @@
             }
           ]
         },
-        "answer": "**Según el gestor de incidencias**\n\nNo he podido confirmar el estado de la incidencia 1 porque el gestor de incidencias no está respondiendo.\n\n**Según la documentación**\n\nLa marca cliente asume el coste del envío de vuelta. Si la devolución se debe a un error de TrackFlow (producto dañado en tránsito o entrega equivocada), lo asume TrackFlow.\n\nFuente: Política de Devoluciones",
+        "answer": "**Según el gestor de incidencias**\n\nNo he podido confirmar el estado de la incidencia 1 porque el gestor de incidencias no está respondiendo.\n\n**Según la documentación**\n\nLa marca cliente asume el coste del envío de vuelta, salvo que la devolución se deba a un error de TrackFlow —producto dañado en tránsito o entrega equivocada—, en cuyo caso lo asume TrackFlow.\n\nFuente: Política de Devoluciones",
         "error": null
       }
     }
