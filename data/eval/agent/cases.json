@@ -1,43 +1,286 @@
 {
-  "description": "Casos de evaluación del agente de soporte (LangGraph, Parte 1). scripts/record_agent_runs.py los ejecuta con el RAG real y guarda sus traces en reference_runs.json; tests/pipelines/test_agent_evals.py los evalúa sin red.",
+  "description": "Casos de evaluación del agente de soporte (LangGraph, Partes 1 y 2). scripts/record_agent_runs.py los ejecuta con el RAG real y con la API real sobre los datos semilla oficiales, y guarda sus traces en reference_runs.json; tests/pipelines/test_agent_evals.py los evalúa sin red. `evidence`: ruta GET que el script consulta aparte, sin el agente, para comparar. `fault`: fallo provocado en el acceso a los gestores.",
   "cases": [
     {
       "id": "return-window",
       "question": "Según la política estándar de TrackFlow, ¿cuántos días desde la entrega tiene el cliente final para devolver un producto?",
       "expected_status": "answered",
-      "expected_nodes": ["receive_question", "retrieve_context", "generate_response"],
+      "expected_nodes": [
+        "receive_question",
+        "select_sources",
+        "retrieve_context",
+        "generate_response"
+      ],
       "grounding": {
         "source_document": "returns-policy",
         "entity": "Ventana de devolución estándar",
         "value": "30 días",
         "value_pattern": "\\d+ días"
-      }
+      },
+      "expected_sources": [
+        "documentation"
+      ]
     },
     {
       "id": "sla-compensation",
       "question": "¿Qué compensación le corresponde a un cliente si un país queda por debajo del SLA de entregas a tiempo durante dos meses consecutivos?",
       "expected_status": "answered",
-      "expected_nodes": ["receive_question", "retrieve_context", "generate_response"],
+      "expected_nodes": [
+        "receive_question",
+        "select_sources",
+        "retrieve_context",
+        "generate_response"
+      ],
       "grounding": {
         "source_document": "sla-delivery",
         "entity": "Compensación por incumplir el SLA dos meses consecutivos",
         "value": "5%",
         "value_pattern": null
-      }
+      },
+      "expected_sources": [
+        "documentation"
+      ]
     },
     {
       "id": "out-of-domain",
       "question": "¿Cuál es la receta tradicional de la paella valenciana?",
       "expected_status": "no_context",
-      "expected_nodes": ["receive_question", "retrieve_context", "no_context_response"],
-      "grounding": null
+      "expected_nodes": [
+        "receive_question",
+        "select_sources",
+        "retrieve_context",
+        "no_context_response"
+      ],
+      "grounding": null,
+      "expected_sources": [
+        "documentation"
+      ]
     },
     {
       "id": "empty-question",
       "question": "   ",
       "expected_status": "invalid_question",
-      "expected_nodes": ["receive_question", "handle_invalid_question"],
+      "expected_nodes": [
+        "receive_question",
+        "handle_invalid_question"
+      ],
+      "grounding": null,
+      "expected_sources": null
+    },
+    {
+      "id": "returns-policy",
+      "question": "¿Cuál es la política de devoluciones de TrackFlow?",
+      "expected_status": "answered",
+      "expected_nodes": [
+        "receive_question",
+        "select_sources",
+        "retrieve_context",
+        "generate_response"
+      ],
+      "expected_sources": [
+        "documentation"
+      ],
+      "expected_tools": [],
+      "grounding": {
+        "source_document": "returns-policy",
+        "entity": "Documento citado como fuente",
+        "value": "Política de Devoluciones",
+        "value_pattern": null
+      }
+    },
+    {
+      "id": "incident-status",
+      "question": "¿En qué estado está la incidencia 12?",
+      "expected_status": "answered",
+      "expected_nodes": [
+        "receive_question",
+        "select_sources",
+        "check_incidents",
+        "compose_response"
+      ],
+      "expected_sources": [
+        "incidents"
+      ],
+      "expected_tools": [
+        {
+          "tool": "incidents",
+          "arguments": {
+            "incident_id": 12
+          },
+          "outcome": "success"
+        }
+      ],
+      "grounding": null,
+      "evidence": "/api/incidents/12"
+    },
+    {
+      "id": "incident-not-found",
+      "question": "¿En qué estado está la incidencia 482?",
+      "expected_status": "not_found",
+      "expected_nodes": [
+        "receive_question",
+        "select_sources",
+        "check_incidents",
+        "compose_response"
+      ],
+      "expected_sources": [
+        "incidents"
+      ],
+      "expected_tools": [
+        {
+          "tool": "incidents",
+          "arguments": {
+            "incident_id": 482
+          },
+          "outcome": "not_found"
+        }
+      ],
       "grounding": null
+    },
+    {
+      "id": "mixed-incident-procedure",
+      "question": "¿Qué procedimiento aplica a la incidencia 1 y cuál es su estado actual?",
+      "expected_status": "answered",
+      "expected_nodes": [
+        "receive_question",
+        "select_sources",
+        "check_incidents",
+        "retrieve_context",
+        "generate_response",
+        "compose_response"
+      ],
+      "expected_sources": [
+        "incidents",
+        "documentation"
+      ],
+      "expected_tools": [
+        {
+          "tool": "incidents",
+          "arguments": {
+            "incident_id": 1
+          },
+          "outcome": "success"
+        }
+      ],
+      "grounding": null,
+      "evidence": "/api/incidents/1"
+    },
+    {
+      "id": "stock-by-warehouse",
+      "question": "¿Cuántas unidades del SKU CLT-SNK-W-42-Z tenemos en Zaragoza?",
+      "expected_status": "answered",
+      "expected_nodes": [
+        "receive_question",
+        "select_sources",
+        "check_stock",
+        "compose_response"
+      ],
+      "expected_sources": [
+        "inventory"
+      ],
+      "expected_tools": [
+        {
+          "tool": "inventory",
+          "arguments": {
+            "sku": "CLT-SNK-W-42-Z",
+            "warehouse": "ZGZ"
+          },
+          "outcome": "success"
+        }
+      ],
+      "grounding": null,
+      "evidence": "/inventory/products/2"
+    },
+    {
+      "id": "missing-incident-number",
+      "question": "¿Cómo va mi incidencia?",
+      "expected_status": "needs_details",
+      "expected_nodes": [
+        "receive_question",
+        "select_sources",
+        "ask_for_details"
+      ],
+      "expected_sources": [],
+      "expected_tools": [],
+      "grounding": null
+    },
+    {
+      "id": "incidents-down",
+      "question": "¿En qué estado está la incidencia 12?",
+      "expected_status": "unavailable",
+      "expected_nodes": [
+        "receive_question",
+        "select_sources",
+        "check_incidents",
+        "compose_response"
+      ],
+      "expected_sources": [
+        "incidents"
+      ],
+      "expected_tools": [
+        {
+          "tool": "incidents",
+          "arguments": {
+            "incident_id": 12
+          },
+          "outcome": "connection_error"
+        }
+      ],
+      "grounding": null,
+      "fault": "connection_error"
+    },
+    {
+      "id": "incidents-timeout",
+      "question": "¿En qué estado está la incidencia 12?",
+      "expected_status": "unavailable",
+      "expected_nodes": [
+        "receive_question",
+        "select_sources",
+        "check_incidents",
+        "compose_response"
+      ],
+      "expected_sources": [
+        "incidents"
+      ],
+      "expected_tools": [
+        {
+          "tool": "incidents",
+          "arguments": {
+            "incident_id": 12
+          },
+          "outcome": "timeout"
+        }
+      ],
+      "grounding": null,
+      "fault": "timeout"
+    },
+    {
+      "id": "mixed-incidents-down",
+      "question": "¿Quién asume el coste del envío de una devolución y en qué estado está la incidencia 1?",
+      "expected_status": "partial",
+      "expected_nodes": [
+        "receive_question",
+        "select_sources",
+        "check_incidents",
+        "retrieve_context",
+        "generate_response",
+        "compose_response"
+      ],
+      "expected_sources": [
+        "incidents",
+        "documentation"
+      ],
+      "expected_tools": [
+        {
+          "tool": "incidents",
+          "arguments": {
+            "incident_id": 1
+          },
+          "outcome": "connection_error"
+        }
+      ],
+      "grounding": null,
+      "fault": "connection_error"
     }
   ]
 }

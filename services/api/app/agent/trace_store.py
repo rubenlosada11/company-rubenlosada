@@ -1,7 +1,8 @@
 """Almacén de traces del agente: tabla `agent_traces` en la base de `DATABASE_URL`, como el resto de la API.
 
-- **PostgreSQL / Supabase**: la tabla la crea la migración `migrations/20261227120000_agent_traces.sql`. La API nunca la
-  crea ni la altera: si falta, el trace no se guarda y queda un error en el log.
+- **PostgreSQL / Supabase**: la tabla la crea `migrations/20261227120000_agent_traces.sql` y `…230000_agent_traces_status.sql`
+  admite los estados de la Parte 2. La API nunca la crea ni la altera: si falta algo, el trace no se guarda y queda un
+  error en el log.
 - **SQLite** (sin `DATABASE_URL`, desarrollo local y tests): se crea una tabla equivalente al primer uso.
 
 Consulta por consola, desde `services/api`:
@@ -27,6 +28,7 @@ from app.database import get_engine
 
 TABLE_NAME = "agent_traces"
 MIGRATION_FILE = "migrations/20261227120000_agent_traces.sql"
+STATUS_MIGRATION_FILE = "migrations/20261227230000_agent_traces_status.sql"
 
 # `MetaData` propio: el `create_all` del inventario no debe crearla en PostgreSQL sin la seguridad de la migración.
 metadata = MetaData()

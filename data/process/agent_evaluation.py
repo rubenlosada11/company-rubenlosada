@@ -16,6 +16,14 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CASES_PATH = REPO_ROOT / "data" / "eval" / "agent" / "cases.json"
 REFERENCE_RUNS_PATH = REPO_ROOT / "data" / "eval" / "agent" / "reference_runs.json"
+ROUTING_CASES_PATH = REPO_ROOT / "data" / "eval" / "agent" / "routing_cases.json"
+ROUTING_EVAL_PATH = REPO_ROOT / "data" / "eval" / "agent" / "routing_eval.json"
+
+SOURCES = ("incidents", "inventory", "documentation")
+OPERATIONAL_SOURCES = ("incidents", "inventory")
+
+# Mínimos de `routing_metrics()`. Los decide el proyecto: el BRIEFING no fija ninguno para el enrutamiento.
+THRESHOLDS = {"routing_accuracy": 0.9, "invocation_precision": 0.9, "isolation": 0.95}
 
 # Lo que debe reconocer una respuesta sin contexto.
 NO_INFORMATION = re.compile(r"no tengo (esa )?información", re.IGNORECASE)
@@ -90,12 +98,164 @@ def check_grounding(trace: Mapping[str, Any], grounding: Mapping[str, Any], docu
     return problems
 
 
-def evaluate_case(case: Mapping[str, Any], trace: Mapping[str, Any], documents: Mapping[str, str]) -> list[str]:
+_FIGURE = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def check_figures(trace: Mapping[str, Any], question: str, documents: Mapping[str, str]) -> list[str]:
+    """Fidelidad del BRIEFING: ninguna cifra de la parte documental falta en los documentos recuperados.
+
+    Las que ya estaban en la pregunta no cuentan. No detecta una cifra correcta atribuida a otra cosa.
+    """
+    sources = {item["source_document"] for item in (trace.get("retrieval") or {}).get("sources", [])}
+    known = {figure for source in sources for figure in _FIGURE.findall(documents[source])}
+    answer = (trace.get("answer") or "").split("**Según la documentación**")[-1]
+    invented = set(_FIGURE.findall(answer)) - known - set(_FIGURE.findall(question))
+    return [f"cifras que no están en los documentos recuperados: {sorted(invented)}"] if invented else []
+
+
+def check_sources(trace: Mapping[str, Any], case: Mapping[str, Any]) -> list[str]:
+    """Fuentes elegidas y tools ejecutadas (argumentos y resultado) según el trace."""
+    problems = []
+    decision = trace.get("decision")
+    sources = decision["sources"] if decision else None
+    if sources != case["expected_sources"]:
+        problems.append(f"fuentes {sources}, se esperaban {case['expected_sources']}")
+    executed = [{key: call[key] for key in ("tool", "arguments", "outcome")} for call in trace["tools"]]
+    if executed != case.get("expected_tools", []):
+        problems.append(f"tools {executed}, se esperaban {case.get('expected_tools', [])}")
+    return problems
+
+
+# Cómo nombra la respuesta cada estado. Copia propia, para no evaluar al agente con sus propias etiquetas.
+STATUS_WORDS = {"open": "abierta", "in_progress": "en curso", "resolved": "resuelta", "discarded": "descartada"}
+UNCONFIRMED = re.compile(r"no he podido confirmar", re.IGNORECASE)
+
+
+def _statuses_in(text: str) -> set[str]:
+    return {status for status, word in STATUS_WORDS.items() if re.search(rf"\b{word}\b", text, re.IGNORECASE)}
+
+
+def _operational_text(trace: Mapping[str, Any]) -> str:
+    """La respuesta sin su parte documental, que puede hablar de estados o cifras generales."""
+    return (trace.get("answer") or "").split("**Según la documentación**")[0]
+
+
+def check_evidence(trace: Mapping[str, Any], evidence: Mapping[str, Any]) -> list[str]:
+    """Los datos operativos son los que da la propia API, consultada aparte, y no hay otros que los contradigan."""
+    text = _operational_text(trace)
+    if "status" in evidence:
+        found = _statuses_in(text)
+        return [] if found == {evidence["status"]} else [f"estados {sorted(found)}, la API dice {evidence['status']!r}"]
+    warehouse = next(call["arguments"]["warehouse"] for call in trace["tools"] if call["tool"] == "inventory")
+    expected = str(evidence["stock_by_warehouse"][warehouse])
+    figures = re.findall(r"(\d+) unidades", text)
+    return [] if figures == [expected] else [f"unidades {figures}, la API dice {expected} en {warehouse}"]
+
+
+def check_fallback(trace: Mapping[str, Any]) -> list[str]:
+    """Sin confirmación de la fuente: la respuesta lo reconoce y no da ningún estado."""
+    text = _operational_text(trace)
+    problems = []
+    outcomes = {call["outcome"] for call in trace["tools"]}
+    if outcomes == {"not_found"}:
+        if not re.search(r"no he encontrado", text, re.IGNORECASE):
+            problems.append("la respuesta no dice que no existe")
+    elif not UNCONFIRMED.search(text):
+        problems.append("la respuesta no reconoce que no ha podido confirmarlo")
+    if statuses := _statuses_in(text):
+        problems.append(f"la respuesta da un estado sin confirmar: {sorted(statuses)}")
+    return problems
+
+
+def evaluate_case(
+    case: Mapping[str, Any],
+    trace: Mapping[str, Any],
+    documents: Mapping[str, str],
+    evidence: Mapping[str, Any] | None = None,
+) -> list[str]:
     """Todos los evaluadores que aplican al caso. `documents`: `source_document` → texto."""
     problems = check_question(trace, case["question"])
     problems += check_path(trace, case["expected_nodes"], case["expected_status"])
+    problems += check_sources(trace, case)
+    if trace.get("retrieval"):
+        problems += check_figures(trace, case["question"], documents)
+    if case.get("evidence"):
+        problems += check_evidence(trace, evidence) if evidence else ["falta la respuesta de la API para comparar"]
+    if any(call["outcome"] != "success" for call in trace["tools"]):
+        problems += check_fallback(trace)
     if case["expected_status"] == "no_context":
         problems += check_no_context(trace)
     if case.get("grounding"):
         problems += check_grounding(trace, case["grounding"], documents[case["grounding"]["source_document"]])
     return problems
+
+
+# --- Parte 2: enrutamiento ---------------------------------------------------------------------------------------------
+
+
+def _selected(plan: Mapping[str, Any] | None) -> set[str]:
+    return {source for source in SOURCES if plan and plan[source]}
+
+
+def _canonical(call: Mapping[str, Any]) -> tuple:
+    """Argumentos comparables: sin distinguir mayúsculas ni el orden."""
+    return tuple(sorted((name, str(value).casefold()) for name, value in call.items()))
+
+
+def check_decision(case: Mapping[str, Any], plan: Mapping[str, Any] | None) -> list[str]:
+    """Las fuentes elegidas, los argumentos de cada tool y el dato que falta son los esperados."""
+    if plan is None:
+        return ["el router no ha decidido"]
+    problems = []
+    if _selected(plan) != set(case["sources"]):
+        problems.append(f"fuentes {sorted(_selected(plan))}, se esperaban {sorted(case['sources'])}")
+    if plan["missing"] != case.get("missing"):
+        problems.append(f"dato que falta {plan['missing']!r}, se esperaba {case.get('missing')!r}")
+    for source in OPERATIONAL_SOURCES:
+        expected = {_canonical(call) for call in case.get("calls", {}).get(source, [])}
+        actual = {_canonical(call) for call in plan[source]}
+        if actual != expected:
+            problems.append(f"{source}: argumentos {plan[source]}, se esperaban {case.get('calls', {}).get(source, [])}")
+    return problems
+
+
+def _ratio(hits: int, total: int) -> float:
+    return round(hits / total, 4) if total else 0.0
+
+
+def routing_metrics(cases: Sequence[Mapping[str, Any]], decisions: Sequence[Mapping[str, Any]]) -> dict[str, float]:
+    """Métricas de una tanda de decisiones (definiciones en `docs/agent/langgraph-agent.md` §5).
+
+    - `routing_accuracy`: decisiones con exactamente las fuentes esperadas y el dato que falta correcto.
+    - `<fuente>_accuracy`: decisiones que aciertan si esa fuente hacía falta o no.
+    - `invocation_precision` / `invocation_recall`: llamadas a tools con los argumentos exactos, sobre las hechas y sobre
+      las esperadas.
+    - `isolation`: decisiones de preguntas solo documentales sin ninguna tool y de preguntas solo operativas sin RAG.
+    """
+    by_id = {case["id"]: case for case in cases}
+    rows = [(by_id[item["case_id"]], item["plan"]) for item in decisions if item["case_id"] in by_id]
+    routed = isolated = pure = made = expected_calls = correct = 0
+    per_source = dict.fromkeys(SOURCES, 0)
+    for case, plan in rows:
+        expected, selected = set(case["sources"]), _selected(plan)
+        routed += plan is not None and selected == expected and plan["missing"] == case.get("missing")
+        for source in SOURCES:
+            per_source[source] += plan is not None and (source in selected) == (source in expected)
+        if expected and (expected == {"documentation"} or "documentation" not in expected):
+            pure += 1
+            forbidden = set(OPERATIONAL_SOURCES) if expected == {"documentation"} else {"documentation"}
+            isolated += plan is not None and not selected & forbidden
+        for source in OPERATIONAL_SOURCES:
+            wanted = {_canonical(call) for call in case.get("calls", {}).get(source, [])}
+            got = {_canonical(call) for call in plan[source]} if plan else set()
+            made += len(got)
+            expected_calls += len(wanted)
+            correct += len(wanted & got)
+    return {
+        "decisions": len(rows),
+        "routing_accuracy": _ratio(routed, len(rows)),
+        **{f"{source}_accuracy": _ratio(hits, len(rows)) for source, hits in per_source.items()},
+        "invocation_precision": _ratio(correct, made),
+        "invocation_recall": _ratio(correct, expected_calls),
+        "isolation": _ratio(isolated, pure),
+    }

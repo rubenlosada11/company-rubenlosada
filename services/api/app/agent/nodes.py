@@ -2,9 +2,11 @@
 
 `rag` es el módulo `data.pipelines.rag`: los nodos llaman a sus `retrieve()` y `generate_answer()` por separado y nunca
 a `query()`, que volvería a recuperar. Se pasa como argumento porque se importa en diferido (`app/rag_pipeline.py`) y
-para poder sustituirlo en los tests.
+para poder sustituirlo en los tests. Lo mismo con el router (`routing.py`) y el cliente de los gestores
+(`operational_api.py`).
 
-Un fallo previsto del RAG (`RagError`) se convierte en un código en `error` y el grafo termina de forma controlada.
+Un fallo de un gestor no es un error del grafo: queda en `tool_results` y `compose_response` lo explica. Un fallo
+previsto del RAG (`RagError`) o del router se convierte en un código en `error` y el grafo termina de forma controlada.
 Cualquier otra excepción es un bug: se propaga (la API responde 500) y queda en el trace.
 """
 
@@ -12,11 +14,22 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from app.agent.state import AgentState, ErrorCode
+from langgraph.runtime import Runtime
+
+from app.agent import answers
+from app.agent.incidents_tool import IncidentQuery, lookup_incidents
+from app.agent.inventory_tool import StockQuery, lookup_stock
+from app.agent.operational_api import OperationalApi
+from app.agent.routing import Plan, RoutingError
+from app.agent.state import AgentContext, AgentState, ErrorCode
 
 logger = logging.getLogger("trackflow.agent")
 
-Node = Callable[[AgentState], AgentState]
+Node = Callable[..., AgentState]
+Router = Callable[[str], Plan]
+
+# El límite de `retrieve()` y `generate_answer()` (`MAX_QUESTION_CHARS`).
+MAX_DOCUMENTATION_QUESTION = 1000
 
 INVALID_QUESTION_ANSWER = "No he recibido una pregunta válida. Escríbela con un máximo de {max_chars} caracteres."
 
@@ -29,6 +42,8 @@ def make_receive_question(rag: Any) -> Node:
         valid = 0 < len(question) <= rag.MAX_QUESTION_CHARS
         return {
             "question": question,
+            "plan": None,
+            "tool_results": [],
             "context": [],
             "response": None,
             "error": None if valid else "invalid_question",
@@ -50,11 +65,69 @@ def _failure(rag: Any, error: Exception, node: str, code: ErrorCode) -> AgentSta
     return {"error": "not_configured" if isinstance(error, rag.RagConfigError) else code}
 
 
+def make_select_sources(rag: Any, router: Router) -> Node:
+    def select_sources(state: AgentState) -> AgentState:
+        """Decide qué fuentes necesita la pregunta. Sin decisión no se responde: no se prueba con otra fuente."""
+        try:
+            return {"plan": router(state["question"])}
+        except (RoutingError, rag.RagError) as error:
+            return _failure(rag, error, "select_sources", "routing_failed")
+
+    return select_sources
+
+
+def ask_for_details(state: AgentState) -> AgentState:
+    """Falta el dato que identifica lo que se quiere consultar: se pide, no se adivina."""
+    return {"response": answers.MISSING_DATA[state["plan"]["missing"]]}
+
+
+def make_check_incidents(api: OperationalApi) -> Node:
+    def check_incidents(state: AgentState, runtime: Runtime[AgentContext]) -> AgentState:
+        queries = [IncidentQuery.model_validate(arguments) for arguments in state["plan"]["incidents"]]
+        results = [lookup_incidents(query, api, runtime.context.access_token) for query in queries]
+        return {"tool_results": state["tool_results"] + results}
+
+    return check_incidents
+
+
+def make_check_stock(api: OperationalApi) -> Node:
+    def check_stock(state: AgentState, runtime: Runtime[AgentContext]) -> AgentState:
+        queries = [StockQuery.model_validate(arguments) for arguments in state["plan"]["inventory"]]
+        results = [lookup_stock(query, api, runtime.context.access_token) for query in queries]
+        return {"tool_results": state["tool_results"] + results}
+
+    return check_stock
+
+
+def documentation_question(state: AgentState) -> str:
+    """Pregunta para el RAG. Sin datos operativos, la original.
+
+    Con ellos, solo su parte documental (si no, el RAG respondería que no conoce el estado) y el tipo de las
+    incidencias encontradas: la documentación habla de paquetes perdidos o devoluciones, no de la incidencia 12.
+    """
+    plan = state["plan"]
+    if not is_composed(state) or not plan["documentation_query"]:
+        return state["question"]
+    categories = {
+        answers.CATEGORY_LABELS[result["items"][0]["category"]].lower()
+        for result in state["tool_results"]
+        if result["outcome"] == "success" and "incident_id" in result["arguments"]
+    }
+    suffix = f" (tipo de incidencia: {', '.join(sorted(categories))})" if categories else ""
+    return plan["documentation_query"][: MAX_DOCUMENTATION_QUESTION - len(suffix)] + suffix
+
+
+def is_composed(state: AgentState) -> bool:
+    """La respuesta tiene algo más que documentación: la termina `compose_response`."""
+    plan = state["plan"]
+    return bool(plan["incidents"] or plan["inventory"] or plan["missing"])
+
+
 def make_retrieve_context(rag: Any) -> Node:
     def retrieve_context(state: AgentState) -> AgentState:
         """Recupera los chunks relevantes. El umbral de similitud es el calibrado de `retrieve()`."""
         try:
-            return {"context": rag.retrieve(state["question"])}
+            return {"context": rag.retrieve(documentation_question(state))}
         except rag.RagError as error:
             return _failure(rag, error, "retrieve_context", "retrieval_failed")
 
@@ -65,7 +138,7 @@ def make_generate_response(rag: Any) -> Node:
     def generate_response(state: AgentState) -> AgentState:
         """Redacta la respuesta con el contexto ya recuperado."""
         try:
-            return {"response": rag.generate_answer(state["question"], state["context"])}
+            return {"response": rag.generate_answer(documentation_question(state), state["context"])}
         except rag.RagError as error:
             return _failure(rag, error, "generate_response", "generation_failed")
 
@@ -78,3 +151,12 @@ def make_no_context_response(rag: Any) -> Node:
         return {"response": rag.NO_CONTEXT_ANSWER}
 
     return no_context_response
+
+
+def compose_response(state: AgentState) -> AgentState:
+    """Une los datos operativos con la parte documental, si la hay, sin mezclar de dónde sale cada cosa."""
+    plan = state["plan"]
+    documentation = state["response"]
+    if plan["documentation"] and state.get("error"):
+        documentation = answers.DOCUMENTATION_UNAVAILABLE
+    return {"response": answers.compose(state["tool_results"], documentation, plan["missing"], plan["truncated"])}

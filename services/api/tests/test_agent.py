@@ -1,21 +1,30 @@
 """Agente de soporte con LangGraph: nodos, routing, grafo compilado, checkpoints, traces y su almacén.
 
-El módulo RAG se sustituye por un doble que registra las llamadas (sin Qdrant ni gateway LLM); el grafo, el
+El módulo RAG y el router se sustituyen por dobles (sin Qdrant ni gateway LLM) y los gestores, por la API real en
+memoria (`TestClient`) o por un transporte que falla; el grafo, el
 checkpointer y la base SQLite son los reales. La integración con el RAG real se graba con
 `scripts/record_agent_runs.py` y se evalúa en `tests/pipelines/test_agent_evals.py`.
 """
 
 import json
 import re
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import get_args
 
+import httpx2
 import pytest
-from app.agent import nodes, service, trace_store
+from app.agent import answers, nodes, service, trace_store
 from app.agent.graph import AgentBuildError, build_graph, route_after_receive, route_after_retrieval
+from app.agent.operational_api import OperationalApi
+from app.agent.routing import RoutingError
 from app.agent.service import AgentUnavailable, SupportAgent
+from app.agent.tracing import RunStatus
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END
+
+from tests.test_agent_tools import INCIDENT, failing, mock_api, respond
 
 QUESTION = "¿Cuál es la ventana de devolución de Marca Ficticia?"
 CHUNK = {
@@ -59,12 +68,41 @@ class FakeRag:
         raise AssertionError("El grafo no debe usar query(): volvería a recuperar")
 
 
+def plan(documentation=False, query=None, incidents=(), inventory=(), missing=None, truncated=False):
+    return {
+        "documentation": documentation,
+        "documentation_query": query,
+        "incidents": list(incidents),
+        "inventory": list(inventory),
+        "missing": missing,
+        "truncated": truncated,
+    }
+
+
+DOCUMENTATION = plan(documentation=True, query="subconsulta que no se usa")
+INCIDENT_7 = plan(incidents=[{"incident_id": 7}])
+MIXED = plan(documentation=True, query="¿Quién asume el coste?", incidents=[{"incident_id": 7}])
+
+
+def no_requests(request):
+    raise AssertionError("Esta pregunta no debe consultar los gestores")
+
+
+def make_agent(rag, decision=DOCUMENTATION, api=None):
+    def router(question):
+        if isinstance(decision, Exception):
+            raise decision
+        return decision
+
+    return SupportAgent(rag, router=router, api=api or mock_api(no_requests))
+
+
 def _names(trace):
     return [node["node"] for node in trace["nodes"]]
 
 
-def _ask(rag, question=QUESTION):
-    run = SupportAgent(rag).ask(question)
+def _ask(rag, question=QUESTION, decision=DOCUMENTATION, api=None, token="token-de-prueba"):
+    run = make_agent(rag, decision, api).ask(question, token)
     return run, trace_store.get_trace(run.trace_id)
 
 
@@ -74,7 +112,14 @@ def _ask(rag, question=QUESTION):
 def test_receive_question_normalizes_and_resets_the_state():
     node = nodes.make_receive_question(FakeRag())
     stale = {"question": "  ¿Ventana?  ", "context": [CHUNK], "response": "antigua", "error": "retrieval_failed"}
-    assert node(stale) == {"question": "¿Ventana?", "context": [], "response": None, "error": None}
+    assert node(stale) == {
+        "question": "¿Ventana?",
+        "plan": None,
+        "tool_results": [],
+        "context": [],
+        "response": None,
+        "error": None,
+    }
 
 
 @pytest.mark.parametrize("question", ["", "  \n", None, 42, "x" * 1001])
@@ -84,13 +129,13 @@ def test_receive_question_rejects_invalid_input(question):
 
 def test_retrieve_context_calls_the_original_retrieve_once():
     rag = FakeRag()
-    assert nodes.make_retrieve_context(rag)({"question": "q"}) == {"context": [CHUNK]}
+    assert nodes.make_retrieve_context(rag)({"question": "q", "plan": DOCUMENTATION}) == {"context": [CHUNK]}
     assert rag.calls == [("retrieve", "q")]
 
 
 def test_generate_response_uses_the_context_of_the_state_without_retrieving_again():
     rag = FakeRag()
-    result = nodes.make_generate_response(rag)({"question": "q", "context": [CHUNK]})
+    result = nodes.make_generate_response(rag)({"question": "q", "plan": DOCUMENTATION, "context": [CHUNK]})
     assert result == {"response": "Son 30 días desde la entrega."}
     assert rag.calls == [("generate_answer", "q", [CHUNK])]
 
@@ -100,7 +145,7 @@ def test_generate_response_uses_the_context_of_the_state_without_retrieving_agai
 
 @pytest.mark.parametrize(
     ("state", "expected"),
-    [({"error": None}, "retrieve_context"), ({"error": "invalid_question"}, "handle_invalid_question")],
+    [({"error": None}, "select_sources"), ({"error": "invalid_question"}, "handle_invalid_question")],
 )
 def test_route_after_receive(state, expected):
     assert route_after_receive(state) == expected
@@ -109,9 +154,10 @@ def test_route_after_receive(state, expected):
 @pytest.mark.parametrize(
     ("state", "expected"),
     [
-        ({"context": [CHUNK]}, "generate_response"),
-        ({"context": []}, "no_context_response"),
-        ({"context": [], "error": "retrieval_failed"}, END),
+        ({"plan": DOCUMENTATION, "context": [CHUNK]}, "generate_response"),
+        ({"plan": DOCUMENTATION, "context": []}, "no_context_response"),
+        ({"plan": DOCUMENTATION, "context": [], "error": "retrieval_failed"}, END),
+        ({"plan": MIXED, "context": [], "error": "retrieval_failed"}, "compose_response"),
     ],
 )
 def test_route_after_retrieval(state, expected):
@@ -132,13 +178,17 @@ def test_valid_question_runs_reception_retrieval_and_generation():
     )
     assert [call[0] for call in rag.calls] == ["retrieve", "generate_answer"]
     assert rag.calls[0][1] == QUESTION
-    assert _names(trace) == ["receive_question", "retrieve_context", "generate_response"]
-    assert [node["step"] for node in trace["nodes"]] == [1, 2, 3]
+    assert _names(trace) == ["receive_question", "select_sources", "retrieve_context", "generate_response"]
+    assert [node["step"] for node in trace["nodes"]] == [1, 2, 3, 4]
     assert all(node["status"] == "ok" and node["duration_ms"] >= 0 for node in trace["nodes"])
     assert trace["routing"] == [
-        {"from": "receive_question", "to": "retrieve_context"},
+        {"from": "receive_question", "to": "select_sources"},
+        {"from": "select_sources", "to": "retrieve_context"},
         {"from": "retrieve_context", "to": "generate_response"},
+        {"from": "generate_response", "to": "END"},
     ]
+    assert trace["decision"] == {"sources": ["documentation"], "missing": None, "truncated": False}
+    assert trace["tools"] == []
     assert trace["retrieval"] == {
         "chunks": 1,
         "sources": [{"source_document": "returns-policy", "chunk_index": 1, "score": 0.7319}],
@@ -162,7 +212,7 @@ def test_without_context_the_model_is_not_called():
     run, trace = _ask(rag)
     assert (run.status, run.answer) == ("no_context", rag.NO_CONTEXT_ANSWER)
     assert [call[0] for call in rag.calls] == ["retrieve"]
-    assert _names(trace) == ["receive_question", "retrieve_context", "no_context_response"]
+    assert _names(trace) == ["receive_question", "select_sources", "retrieve_context", "no_context_response"]
     assert trace["retrieval"] == {"chunks": 0, "sources": []}
 
 
@@ -173,19 +223,19 @@ def test_without_context_the_model_is_not_called():
             FakeRag(retrieve_error=FakeRag.RagError("http://qdrant:6333")),
             "retrieval_failed",
             "retrieve_context",
-            ["receive_question", "retrieve_context"],
+            ["receive_question", "select_sources", "retrieve_context"],
         ),
         (
             FakeRag(retrieve_error=FakeRag.RagConfigError("GEEKS_LLM_API_KEY")),
             "not_configured",
             "retrieve_context",
-            ["receive_question", "retrieve_context"],
+            ["receive_question", "select_sources", "retrieve_context"],
         ),
         (
             FakeRag(generate_error=FakeRag.RagError("HTTP 500")),
             "generation_failed",
             "generate_response",
-            ["receive_question", "retrieve_context", "generate_response"],
+            ["receive_question", "select_sources", "retrieve_context", "generate_response"],
         ),
     ],
 )
@@ -199,13 +249,134 @@ def test_expected_rag_failures_end_the_graph_and_stay_in_the_trace(rag, code, no
     assert "qdrant" not in stored and "GEEKS" not in stored
 
 
+# --- Datos operativos --------------------------------------------------------------------------------------------------
+
+
+def test_an_incident_question_uses_the_tool_and_not_the_rag():
+    rag = FakeRag()
+    run, trace = _ask(rag, "¿Cómo va la incidencia 7?", INCIDENT_7, respond(200, INCIDENT))
+    assert run.status == "answered" and "La incidencia 7 está **en curso**." in run.answer
+    assert rag.calls == []
+    assert _names(trace) == ["receive_question", "select_sources", "check_incidents", "compose_response"]
+    assert trace["decision"]["sources"] == ["incidents"] and trace["retrieval"] is None
+    (tool,) = trace["tools"]
+    assert tool.pop("duration_ms") >= 0
+    assert tool == {
+        "step": 3,
+        "tool": "incidents",
+        "arguments": {"incident_id": 7},
+        "outcome": "success",
+        "http_status": 200,
+        "items": 1,
+    }
+
+
+def test_a_mixed_question_uses_both_sources_and_searches_by_the_type_of_the_incident():
+    rag = FakeRag()
+    run, trace = _ask(rag, "¿Quién paga y cómo va la 7?", MIXED, respond(200, INCIDENT))
+    expected = "¿Quién asume el coste? (tipo de incidencia: paquete extraviado)"
+    assert rag.calls == [("retrieve", expected), ("generate_answer", expected, [CHUNK])]
+    assert run.status == "answered"
+    assert run.answer.index("Según el gestor de incidencias") < run.answer.index("Según la documentación")
+    assert "está **en curso**" in run.answer and "Son 30 días desde la entrega." in run.answer
+    assert _names(trace)[2:] == ["check_incidents", "retrieve_context", "generate_response", "compose_response"]
+    assert trace["decision"]["sources"] == ["incidents", "documentation"]
+
+
+def test_incidents_and_stock_in_one_question(client):
+    created = client.post(
+        "/api/incidents",
+        json={"title": "T", "description": "D", "category": "other", "origin": "internal", "branch": "central"},
+    ).json()
+    sku = {"name": "Producto", "sku": "ABC-1", "client_name": "Marca", "category": "fashion", "warehouse": "LA"}
+    assert client.post("/inventory/products", json=sku).status_code == 201
+    decision = plan(incidents=[{"incident_id": created["id"]}], inventory=[{"sku": "ABC-1"}])
+    run, trace = _ask(FakeRag(), "¿?", decision, OperationalApi(client), token=None)
+    assert run.status == "answered"
+    assert "está **abierta**" in run.answer and "Los Ángeles: **0 unidades**" in run.answer
+    assert [(tool["step"], tool["tool"]) for tool in trace["tools"]] == [(3, "incidents"), (4, "inventory")]
+
+
+@pytest.mark.parametrize(
+    ("api", "outcome", "status"),
+    [
+        (respond(404, {"detail": "Incidencia 7 no encontrada"}), "not_found", "not_found"),
+        (failing(httpx2.ReadTimeout), "timeout", "unavailable"),
+        (failing(httpx2.ConnectError), "connection_error", "unavailable"),
+        (respond(500, {}), "http_error", "unavailable"),
+        (respond(401, {}), "authentication_error", "unavailable"),
+        (respond(200, content=b"?"), "invalid_response", "unavailable"),
+    ],
+)
+def test_without_confirmation_there_is_no_state_and_the_rag_does_not_replace_it(api, outcome, status):
+    rag = FakeRag()
+    run, trace = _ask(rag, "¿Cómo va la incidencia 7?", INCIDENT_7, api)
+    assert (run.status, run.error, run.trace_stored) == (status, None, True)
+    assert not any(label in run.answer for label in answers.STATUS_LABELS.values())
+    assert rag.calls == []
+    assert _names(trace)[-1] == "compose_response"
+    assert trace["tools"][0]["outcome"] == outcome
+    assert trace["nodes"][2]["status"] == ("ok" if outcome == "not_found" else "error")
+
+
+def test_a_mixed_question_keeps_what_did_work():
+    run, _ = _ask(FakeRag(), "¿?", MIXED, failing(httpx2.ConnectError))
+    assert run.status == "partial"
+    assert "No he podido confirmar el estado de la incidencia 7" in run.answer
+    assert "Son 30 días desde la entrega." in run.answer
+
+
+@pytest.mark.parametrize(
+    "rag", [FakeRag(retrieve_error=FakeRag.RagError("x")), FakeRag(generate_error=FakeRag.RagError("x"))]
+)
+def test_the_incident_is_not_lost_when_the_documentation_fails(rag):
+    run, trace = _ask(rag, "¿?", MIXED, respond(200, INCIDENT))
+    assert run.status == "partial"
+    assert "está **en curso**" in run.answer and answers.DOCUMENTATION_UNAVAILABLE in run.answer
+    assert trace["error"]["code"] in ("retrieval_failed", "generation_failed")
+
+
+def test_missing_data_is_asked_for():
+    rag = FakeRag()
+    run, trace = _ask(rag, "¿Cómo va mi incidencia?", plan(missing="incident_id"))
+    assert (run.status, run.answer) == ("needs_details", answers.ASK_INCIDENT)
+    assert rag.calls == [] and _names(trace)[-1] == "ask_for_details"
+    run, _ = _ask(rag, "¿?", plan(documentation=True, query="q", missing="incident_id"))
+    assert run.status == "partial" and run.answer.endswith(answers.ASK_INCIDENT)
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [(RoutingError("x"), "routing_failed"), (FakeRag.RagConfigError("falta CLAVE"), "not_configured")],
+)
+def test_without_a_decision_no_source_is_used(error, code):
+    rag = FakeRag()
+    run, trace = _ask(rag, decision=error)
+    assert (run.status, run.error, run.answer) == ("error", code, None)
+    assert rag.calls == [] and trace["decision"] is None
+    assert trace["error"] == {"code": code, "node": "select_sources"}
+
+
+def test_the_token_and_free_text_never_reach_the_checkpoints_or_the_trace():
+    token = f"token-{uuid.uuid4()}"
+    agent = make_agent(FakeRag(), plan(inventory=[{"product": "texto de la pregunta"}]), respond(200, []))
+    run = agent.ask("¿?", token)
+    trace = json.dumps(trace_store.get_trace(run.trace_id), ensure_ascii=False)
+    checkpoints = repr(agent.checkpoints(run.trace_id))
+    assert token not in trace and token not in checkpoints
+    assert "texto de la pregunta" not in trace
+    run = make_agent(FakeRag(), INCIDENT_7, respond(200, INCIDENT)).ask("¿?", token)
+    trace = json.dumps(trace_store.get_trace(run.trace_id), ensure_ascii=False)
+    assert "Persona Ficticia" not in trace and "Texto libre" not in trace
+
+
 def test_unexpected_exception_is_raised_but_its_trace_is_stored():
     with pytest.raises(KeyError):
-        SupportAgent(FakeRag(retrieve_error=KeyError("dato interno"))).ask(QUESTION)
+        make_agent(FakeRag(retrieve_error=KeyError("dato interno"))).ask(QUESTION)
     (trace,) = trace_store.latest_traces()
     assert trace["status"] == "error"
     assert trace["error"] == {"code": "unexpected_error", "node": "retrieve_context", "type": "KeyError"}
-    assert trace["routing"] == [{"from": "receive_question", "to": "retrieve_context"}]
+    assert trace["routing"][-1] == {"from": "select_sources", "to": "retrieve_context"}
     assert "dato interno" not in json.dumps(trace)
 
 
@@ -223,7 +394,7 @@ def test_an_answer_is_not_lost_when_the_trace_cannot_be_stored(monkeypatch):
         raise trace_store.TraceStorageError("UndefinedTable (SQLSTATE 42P01)")
 
     monkeypatch.setattr(service, "save_trace", fail)
-    run = SupportAgent(FakeRag()).ask(QUESTION)
+    run = make_agent(FakeRag()).ask(QUESTION)
     assert (run.status, run.trace_stored) == ("answered", False)
 
 
@@ -233,24 +404,27 @@ def test_an_answer_is_not_lost_when_the_trace_cannot_be_stored(monkeypatch):
 def test_a_broken_graph_fails_with_a_clear_error(monkeypatch):
     monkeypatch.setattr(nodes, "make_generate_response", lambda rag: None)
     with pytest.raises(AgentBuildError, match="No se ha podido construir el grafo"):
-        build_graph(FakeRag(), InMemorySaver())
+        build_graph(FakeRag(), lambda question: DOCUMENTATION, mock_api(no_requests), InMemorySaver())
 
 
 def test_each_transition_leaves_an_inspectable_checkpoint():
-    agent = SupportAgent(FakeRag())
+    agent = make_agent(FakeRag())
     run = agent.ask(QUESTION)
     snapshots = agent.checkpoints(run.trace_id)
     assert [snapshot.next for snapshot in snapshots] == [
         ("__start__",),
         ("receive_question",),
+        ("select_sources",),
         ("retrieve_context",),
         ("generate_response",),
         (),
     ]
-    assert snapshots[2].values["context"] == []
-    assert snapshots[3].values["context"] == [CHUNK]
+    assert snapshots[3].values["context"] == []
+    assert snapshots[4].values["context"] == [CHUNK]
     assert snapshots[-1].values == {
         "question": QUESTION,
+        "plan": DOCUMENTATION,
+        "tool_results": [],
         "context": [CHUNK],
         "response": run.answer,
         "error": None,
@@ -259,14 +433,14 @@ def test_each_transition_leaves_an_inspectable_checkpoint():
 
 def test_checkpoints_in_memory_are_bounded(monkeypatch):
     monkeypatch.setattr(service, "MAX_THREADS_IN_MEMORY", 2)
-    agent = SupportAgent(FakeRag())
+    agent = make_agent(FakeRag())
     runs = [agent.ask(QUESTION) for _ in range(3)]
     assert [bool(agent.checkpoints(run.trace_id)) for run in runs] == [False, True, True]
     assert trace_store.get_trace(runs[0].trace_id) is not None  # el trace sí es duradero
 
 
 def test_simultaneous_questions_do_not_mix():
-    agent = SupportAgent(FakeRag())
+    agent = make_agent(FakeRag())
     questions = [f"Pregunta {'x' * n}" for n in range(1, 21)]
     with ThreadPoolExecutor(8) as pool:
         runs = list(pool.map(agent.ask, questions))
@@ -296,7 +470,7 @@ def test_without_the_rag_pipeline_the_api_starts_without_agent(monkeypatch):
 
 
 def test_latest_traces_are_sorted_and_limited():
-    agent = SupportAgent(FakeRag())
+    agent = make_agent(FakeRag())
     ids = [agent.ask(QUESTION).trace_id for _ in range(3)]
     started = {trace["trace_id"]: trace["started_at"] for trace in trace_store.latest_traces()}
     assert set(started) == set(ids)
@@ -310,9 +484,9 @@ def test_unknown_trace_is_none(trace_id):
 
 
 def test_console_lists_and_shows_traces(capsys):
-    run = SupportAgent(FakeRag()).ask(QUESTION)
+    run = make_agent(FakeRag()).ask(QUESTION)
     assert trace_store.main([]) == 0
-    assert "receive_question > retrieve_context > generate_response" in capsys.readouterr().out
+    assert "receive_question > select_sources > retrieve_context > generate_response" in capsys.readouterr().out
     assert trace_store.main([run.trace_id]) == 0
     assert json.loads(capsys.readouterr().out)["trace_id"] == run.trace_id
     assert trace_store.main(["no-existe"]) == 1
@@ -322,3 +496,10 @@ def test_migration_has_the_same_columns_as_the_table():
     sql = (Path(__file__).parents[1] / trace_store.MIGRATION_FILE).read_text(encoding="utf-8")
     body = sql.split("create table if not exists public.agent_traces (")[1].split("constraint")[0]
     assert re.findall(r"^\s+(\w+)\s", body, flags=re.M) == [c.name for c in trace_store.agent_traces.columns]
+
+
+def test_postgres_accepts_every_status_of_a_run():
+    """La restricción vive solo en PostgreSQL: sin la migración al día, SQLite no avisaría del fallo."""
+    sql = (Path(__file__).parents[1] / trace_store.STATUS_MIGRATION_FILE).read_text(encoding="utf-8")
+    allowed = re.search(r"check \(status in \((.*?)\)\)", sql, flags=re.S).group(1)
+    assert set(re.findall(r"'(\w+)'", allowed)) == set(get_args(RunStatus))

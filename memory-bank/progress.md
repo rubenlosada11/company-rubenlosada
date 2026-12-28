@@ -6,7 +6,15 @@
 
 ## Estado actual (resumen)
 
-- **Rama de trabajo:** ninguna abierta; último trabajo fusionado, PR #38 (`main` @ `34c6e6a`).
+- **Rama de trabajo:** `feature/langgraph-external-tools` (parte de `feature/langgraph-agent-closeout`, PR #39). Último
+  trabajo fusionado, PR #38 (`main` @ `34c6e6a`).
+- **Agente de soporte con LangGraph — Parte 2, herramientas externas** (práctica sin número de hito): el agente decide si
+  la pregunta necesita el RAG, el gestor de incidencias, el inventario o varios (*tool calling* del modelo de generación) y
+  consulta los gestores reales por HTTP, solo con `GET`, 5 s de timeout y el token de quien pregunta. Si una fuente falla o
+  el dato no existe, lo dice y no lo sustituye por el RAG. Los datos operativos los redacta código, no el modelo. Evals: 13
+  corridas completas y 87 decisiones de enrutamiento (0,989 de acierto). **Falta aplicar en Supabase**
+  `20261227230000_agent_traces_status.sql`: hasta entonces no se guardan los traces de los estados nuevos. Diseño:
+  [`docs/agent/langgraph-agent.md`](../docs/agent/langgraph-agent.md).
 - **Agente de soporte con LangGraph — Parte 1** (práctica sin número de hito): grafo en
   [`services/api/app/agent/`](../services/api/app/agent/) que reutiliza `retrieve()` y `generate_answer()` sin cambiar el
   RAG, con routing condicional, checkpoints en memoria, traces duraderos en `agent_traces` (migración
@@ -1862,6 +1870,23 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
 - El proyecto de Supabase estaba **pausado por inactividad** (plan Free): el error era `tenant/user … not found`. Tras
   reactivarlo en el panel tarda unos minutos en aceptar conexiones.
 
+### 2026-12-27 — Agente de soporte con LangGraph, Parte 2: herramientas externas (rama `feature/langgraph-external-tools`)
+
+- **Hecho:** router (`routing.py`), tools de incidencias e inventario sobre un cliente que solo hace `GET`
+  (`operational_api.py`), cinco nodos nuevos, redacción de datos operativos por código (`answers.py`), formato 2 del trace
+  (`decision`, `tools` y cuatro estados nuevos), `TRACKFLOW_API_URL` (opcional) y `httpx2` como dependencia directa (ya
+  estaba instalada). `data/pipelines/rag.py` y `/knowledge/query`, sin cambios.
+- **Verificado:** 2.412 tests pasan y 25 se omiten (API, `tests/pipelines`, `scripts/tests` y paquete de análisis), más los
+  65 de predicción de ventas; `uv lock --check` y `/health` correctos. Con la API real (uvicorn, Qdrant, modelos del
+  gateway, las 95 incidencias locales y el inventario de Supabase): política de devoluciones, incidencia existente, inexistente (482), pregunta mixta, stock por
+  almacén, recuento con filtros, 401 y 422; los datos coinciden con los de la API. Con los gestores inaccesibles,
+  `unavailable`. Migración en PostgreSQL 16 desechable: idempotente, conserva RLS y permisos.
+- **Encontrado al probar:** el `CHECK` de `agent_traces` en Supabase rechazaba los estados nuevos (SQLite no lo tiene); el
+  gateway admite 40 peticiones por minuto y el SDK esperaba 60 s en silencio (el router ya no reintenta); con una llamada
+  por incidencia, «la 8 y la 15» consultaba a veces solo la 8 (ahora son listas).
+- **En Supabase** quedan 6 traces de esta prueba en `agent_traces`; no se ha escrito en ninguna otra tabla.
+- **Pendiente:** aplicar la migración en Supabase, fusionar la PR y crear la ficha de Notion.
+
 ## Trabajo pendiente
 
 **Manual del desarrollador (no se puede automatizar ni simular)**
@@ -1995,4 +2020,6 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
     Qdrant y variables del RAG en producción (`docker-compose.prod.yml`, decisión de infraestructura), métrica
     automática de *faithfulness* y ampliar el conjunto de evaluación (paráfrasis y preguntas multi-documento).
 21. Agente de soporte con LangGraph: Parte 1 fusionada (PR #38, `34c6e6a`), migración aplicada en Supabase y ficha de
-    Notion creada. Pendiente: retención de traces y Parte 2 (puntos de extensión en `docs/agent/langgraph-agent.md` §9).
+    Notion creada. Parte 2 en `feature/langgraph-external-tools`: aplicar `20261227230000_agent_traces_status.sql` en
+    Supabase, fusionar y ficha de Notion. Después: conversaciones, retención de traces y procedimientos de incidencias en la
+    base de conocimiento (`docs/agent/langgraph-agent.md` §11).

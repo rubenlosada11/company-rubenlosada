@@ -545,16 +545,22 @@ caídos, configuración ausente).
 
 ## Agente de soporte (LangGraph)
 
-`POST /agent/query` (router [`app/routes/agent.py`](./app/routes/agent.py), con login) recibe `{"question": "..."}`,
-ejecuta el grafo de [`app/agent/`](./app/agent/) y devuelve `answer`, `status` (`answered` o `no_context`), `trace_id` y
-`trace_stored`. Reutiliza `retrieve()` y `generate_answer()` del RAG; `/knowledge/query` no cambia. Errores: 422
-(pregunta vacía o cuerpo no válido), 401 y 503 sin detalles internos. El grafo se compila al arrancar la API.
+`POST /agent/query` (router [`app/routes/agent.py`](./app/routes/agent.py), con login) recibe `{"question": "..."}` y
+ejecuta el grafo de [`app/agent/`](./app/agent/). El agente decide qué necesita la pregunta: la documentación (RAG), el
+gestor de incidencias, el inventario o varias fuentes. Los gestores se consultan por HTTP, solo con `GET`, con 5 s de
+timeout y con el token de quien pregunta.
+
+Devuelve `answer`, `status`, `trace_id` y `trace_stored`. `status` es `answered`, `partial`, `not_found`, `unavailable` (no
+se ha podido consultar la fuente), `needs_details` (falta el número de la incidencia o el producto) o `no_context`. Errores:
+422 (pregunta vacía o cuerpo no válido), 401 y 503 sin detalles internos. `/knowledge/query` no cambia.
 
 - **Traces:** tabla `agent_traces` de `DATABASE_URL`. En SQLite se crea sola; en Supabase, aplica antes
-  [`migrations/20261227120000_agent_traces.sql`](./migrations/20261227120000_agent_traces.sql). Consulta:
+  [`migrations/20261227120000_agent_traces.sql`](./migrations/20261227120000_agent_traces.sql) y
+  [`migrations/20261227230000_agent_traces_status.sql`](./migrations/20261227230000_agent_traces_status.sql). Consulta:
   `uv run --env-file .env python -m app.agent.trace_store [trace_id]`.
-- **Configuración:** la misma del RAG.
-- **Tests:** `uv run pytest tests/test_agent.py tests/test_agent_endpoint.py`. Diseño, formato del trace y evals:
+- **Configuración:** la del RAG y, si la API no está en el puerto 8000, `TRACKFLOW_API_URL`.
+- **Tests:** `uv run pytest tests/test_agent.py tests/test_agent_tools.py tests/test_agent_endpoint.py`. Diseño, tools,
+  formato del trace y evals:
   [`docs/agent/langgraph-agent.md`](../../docs/agent/langgraph-agent.md).
 
 ## Procesos en segundo plano (job runner)
@@ -695,7 +701,7 @@ services/api/
 │   ├── create_admin.py   # `uv run create-admin <email>`
 │   ├── seed_inventory.py # `uv run seed-inventory [email]`
 │   ├── telemetry/        # captura, almacenamiento y reporte técnico de la telemetría
-│   ├── agent/            # agente de soporte con LangGraph: state, nodes, graph, tracing, trace_store, service
+│   ├── agent/            # agente de soporte con LangGraph: grafo, enrutamiento, tools de solo lectura y traces
 │   ├── rag_pipeline.py   # carga perezosa de data/pipelines/rag.py (la usan /knowledge y /agent)
 │   ├── reporting/        # pipeline de desempeño semanal: weeks, extract, validate, aggregate, load, runs, flow, CLI
 │   ├── jobs/             # job runner de los procesos en segundo plano (job_runs); la API no lo importa

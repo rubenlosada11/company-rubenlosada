@@ -1,69 +1,169 @@
-# Agente de soporte con LangGraph — Parte 1: migración y flujo del agente
+# Agente de soporte con LangGraph
 
-Agente que responde al equipo Comercial de TrackFlow sobre SLA, devoluciones, transportistas y almacenamiento. Migra el
-flujo de consulta del RAG ([`docs/rag/rag-design.md`](../rag/rag-design.md)) a un grafo de LangGraph **sin cambiar el
-RAG**: los nodos llaman a las funciones que ya existían en [`data/pipelines/rag.py`](../../data/pipelines/rag.py).
+Agente que responde al equipo de TrackFlow con dos tipos de información, y decide solo cuál necesita cada pregunta:
+
+- **Documental** (SLA, devoluciones, transportistas y almacenamiento), con el RAG del Hito 7
+  ([`docs/rag/rag-design.md`](../rag/rag-design.md)), sin cambios.
+- **Operativa** (incidencias y stock), consultando en el momento el gestor de incidencias y el inventario reales.
+
+La Parte 1 creó el grafo, los traces y los evals. La Parte 2 añadió el enrutamiento, las dos tools y el fallback.
 
 Código: [`services/api/app/agent/`](../../services/api/app/agent/). Endpoint: `POST /agent/query`.
 
+| Pregunta | Fuentes |
+| --- | --- |
+| «¿Cuál es la política de devoluciones?» | RAG |
+| «¿En qué estado está la incidencia 12?» | Gestor de incidencias |
+| «¿Cuántas incidencias abiertas hay de paquetes perdidos?» | Gestor de incidencias |
+| «¿Cuántas zapatillas hay en Zaragoza?» | Inventario |
+| «¿Quién asume el coste de una devolución y cómo está la incidencia 1?» | Gestor de incidencias y RAG |
+| «¿Cómo va mi incidencia?» | Ninguna: pide el número |
+
 ## 1. Qué aporta el grafo
 
-`query()` compone en una línea `generate_answer(question, retrieve(question))`: funciona, pero desde fuera no se ve qué
-decidió ni dónde falló, y añadir un paso obliga a reescribirla. El grafo separa cada paso en un **nodo** (una función
-que recibe el estado y devuelve lo que cambia), hace explícitas las decisiones como **aristas condicionales** y deja
-rastro de cada ejecución. La Parte 2 puede añadir nodos y tools sin tocar los existentes.
+Un grafo de LangGraph separa cada paso en un **nodo** (una función que recibe el estado y devuelve lo que cambia), hace
+explícitas las decisiones como **aristas condicionales** y deja rastro de cada ejecución. Gracias a eso, la Parte 2 ha
+añadido nodos sin reescribir los de la Parte 1.
+
+El **RAG** busca en documentos indexados: sirve para lo que cambia poco. Una **tool** consulta un sistema en el momento:
+sirve para lo que cambia a diario, como el estado de una incidencia, que por eso nunca se indexa en Qdrant.
 
 ## 2. Grafo
 
 ```mermaid
 graph TD
     START([START]) --> receive_question
-    receive_question -. válida .-> retrieve_context
     receive_question -. inválida .-> handle_invalid_question
+    receive_question -. válida .-> select_sources
+    select_sources -. falta un dato .-> ask_for_details
+    select_sources -. error .-> END([END])
+    select_sources -. fuentes .-> check_incidents
+    select_sources -.-> check_stock
+    select_sources -.-> retrieve_context
+    check_incidents -.-> check_stock
+    check_incidents -.-> retrieve_context
+    check_incidents -.-> compose_response
+    check_stock -.-> retrieve_context
+    check_stock -.-> compose_response
     retrieve_context -. con contexto .-> generate_response
     retrieve_context -. sin contexto .-> no_context_response
-    retrieve_context -. error .-> END([END])
-    generate_response --> END
-    no_context_response --> END
+    retrieve_context -. error .-> END
+    generate_response -. solo documentación .-> END
+    generate_response -. con datos operativos .-> compose_response
+    no_context_response -.-> END
+    no_context_response -.-> compose_response
+    compose_response --> END
+    ask_for_details --> END
     handle_invalid_question --> END
 ```
 
-| Nodo | Responsabilidad | Llama a |
-| --- | --- | --- |
-| `receive_question` | Quita espacios, valida (texto, no vacía, ≤ 1.000 caracteres) e inicializa el estado | — |
-| `handle_invalid_question` | Explica que la pregunta no es válida | — |
-| `retrieve_context` | Recupera los chunks relevantes | `retrieve(question)` |
-| `generate_response` | Redacta la respuesta con el contexto ya recuperado | `generate_answer(question, context)` |
-| `no_context_response` | Reconoce que la documentación no cubre la pregunta, sin llamar al modelo | `NO_CONTEXT_ANSWER` del RAG |
+Si `retrieve_context` falla y ya hay datos operativos, va a `compose_response` en lugar de terminar.
 
-**Routing** ([`graph.py`](../../services/api/app/agent/graph.py)): `route_after_receive` y `route_after_retrieval` son
-funciones puras del estado. «Contexto suficiente» significa que `retrieve()` devuelve al menos un chunk: el umbral es el
-suyo, 0,40 de similitud coseno, calibrado en el Hito 7. El agente no define otro.
+| Nodo | Responsabilidad |
+| --- | --- |
+| `receive_question` | Quita espacios, valida (texto, no vacía, ≤ 1.000 caracteres) e inicializa el estado |
+| `handle_invalid_question` | Explica que la pregunta no es válida |
+| `select_sources` | Decide qué fuentes hacen falta y con qué argumentos (§3) |
+| `ask_for_details` | Pide el número de la incidencia o el producto |
+| `check_incidents` | Consulta el gestor de incidencias (§4) |
+| `check_stock` | Consulta el inventario (§4) |
+| `retrieve_context` | Recupera los chunks con `retrieve()` |
+| `generate_response` | Redacta la parte documental con `generate_answer()` |
+| `no_context_response` | Reconoce que la documentación no cubre la pregunta, sin llamar al modelo |
+| `compose_response` | Une datos operativos y documentación, diciendo de dónde sale cada cosa |
+
+«Contexto suficiente» significa que `retrieve()` devuelve al menos un chunk: el umbral es el suyo, 0,40 de similitud
+coseno, calibrado en el Hito 7. El agente no define otro.
 
 ### Estado
 
-[`state.py`](../../services/api/app/agent/state.py): `question`, `context` (los chunks tal como los devuelve
-`retrieve()`), `response` y `error` (un código, nunca el mensaje de la excepción). No hay historial de mensajes ni datos
-de observabilidad. El identificador de la ejecución va en la configuración de LangGraph, no en el estado.
+[`state.py`](../../services/api/app/agent/state.py): `question`, `plan` (la decisión del router), `tool_results` (una
+entrada por consulta, también las fallidas), `context`, `response` y `error` (un código, nunca el mensaje de la
+excepción). No hay historial de mensajes. El identificador de la ejecución va en la configuración de LangGraph, y el token
+de quien pregunta, en su contexto de ejecución (`AgentContext`): no llega a los checkpoints ni al trace.
 
-### Errores
+### Errores del grafo
+
+Los fallos de los gestores no son errores del grafo: la respuesta los explica (§5). Estos sí lo son:
 
 | Situación | En el grafo | En la API |
 | --- | --- | --- |
-| Pregunta vacía | `error = invalid_question` | 422 |
-| Qdrant o embeddings caídos | `retrieval_failed`, fin sin generar | 503 genérico |
-| Modelo de generación caído | `generation_failed` | 503 genérico |
+| Pregunta vacía | `invalid_question` | 422 |
+| El router no decide (gateway caído o saturado, respuesta no válida) | `routing_failed` | 503 genérico |
+| Qdrant o embeddings caídos, solo documentación | `retrieval_failed`, fin sin generar | 503 genérico |
+| Modelo de generación caído, solo documentación | `generation_failed` | 503 genérico |
 | Falta configuración | `not_configured` | 503 «no está configurado» |
 | Excepción no prevista (bug) | Se propaga; el trace guarda el nodo y el tipo | 500 genérico |
 
 ### Compilación
 
 `build_graph()` llama a `compile()` una vez por proceso, al arrancar la API (`init_agent()` en el *lifespan* de
-`app/main.py`). Un grafo mal construido lanza `AgentBuildError` y la API no arranca. Si lo que falta es la carpeta
-`data/` (la imagen de producción solo lleva `services/api/`), la API arranca y el agente responde 503, igual que
-`/knowledge/query`.
+`app/main.py`). Un grafo mal construido (`AgentBuildError`) o una `TRACKFLOW_API_URL` no válida impiden arrancar la API.
+Si lo que falta es la carpeta `data/` (la imagen de producción solo lleva `services/api/`), la API arranca y el agente
+responde 503, igual que `/knowledge/query`.
 
-## 3. Checkpoints y traces
+## 3. Enrutamiento
+
+[`routing.py`](../../services/api/app/agent/routing.py) usa el *tool calling* nativo del modelo de generación. Cada fuente
+es una función que el modelo puede pedir, sola o con otras: `search_documentation`, `get_incidents`, `get_stock` y
+`ask_for_missing_data`. El modelo **solo elige**: no ejecuta nada ni ve los resultados.
+
+- **Por intención, no por palabras.** «¿Qué hacemos ante un paquete perdido?» pide un procedimiento; «¿cómo va el ticket
+  35?», un dato actual. Un número suelto («482 metros cúbicos») no es una incidencia.
+- **Listas de identificadores.** «¿Están resueltas la 8 y la 15?» es una sola llamada con los dos números. Con una llamada por
+  incidencia, el modelo a veces consultaba solo la primera.
+- **Sin identificadores inventados.** El número de incidencia o el código de SKU que devuelve el modelo tiene que estar
+  escrito en la pregunta. Si no lo está, se descarta y el agente lo pide.
+- **Argumentos validados** con el contrato de cada tool. Una función desconocida o un valor que no existe es
+  `routing_failed`; no se prueba con otra fuente.
+- **Pregunta mixta.** El modelo separa la parte documental. Primero se consulta la incidencia y después el RAG con esa
+  parte y el tipo de la incidencia encontrada: la documentación habla de devoluciones, no de «la incidencia 1».
+- **Sin ninguna función** elegida, va a la documentación, que tiene su umbral y reconoce lo que no cubre.
+- **Límites:** 3 consultas por tool y pregunta (si hay más, la respuesta lo dice), 20 s de timeout y ningún reintento. El
+  gateway admite 40 peticiones por minuto y, al superarlas, pide esperar 60 s: es mejor un 503 inmediato.
+
+## 4. Tools
+
+Las dos usan [`operational_api.py`](../../services/api/app/agent/operational_api.py), un cliente HTTP que **solo tiene un
+método, `get`**. No pueden crear ni modificar nada.
+
+| | Incidencias ([`incidents_tool.py`](../../services/api/app/agent/incidents_tool.py)) | Inventario ([`inventory_tool.py`](../../services/api/app/agent/inventory_tool.py)) |
+| --- | --- | --- |
+| Rutas | `GET /api/incidents/{id}` y `GET /api/incidents` | `GET /inventory/products/{id}` y `GET /inventory/products` |
+| Entrada | `incident_id`, o los filtros de la API: `status`, `category`, `origin`, `branch` | `product_id`, `sku` o `product` (texto), y `warehouse` (`LA` o `ZGZ`) |
+| Salida | `id`, `status`, `category`, `origin`, `branch`, `created_at`, `updated_at` | El `SKURead` de la API: `id`, `sku`, `name`, `client_name`, `category`, `warehouse`, `current_stock`, `stock_by_warehouse` |
+
+- **Incidencias:** `title` y `description` se descartan. Son texto libre que puede llevar datos de un cliente, y la
+  respuesta se guarda en el trace.
+- **Inventario:** el stock se da por almacén y nunca se suma (regla 6 del contexto). La API no busca por código ni por
+  nombre, así que la tool filtra el listado, que la API guarda en caché hasta 30 s.
+- **Autenticación:** los dos gestores exigen un Bearer JWT. El agente reenvía el de quien pregunta: consulta con sus
+  permisos y no hay credenciales nuevas.
+- **Timeout:** 5 s para conectar, enviar y leer. Sin reintentos, redirecciones ni proxies.
+- **Validación:** se rechaza una respuesta que no cumpla el contrato, que sea de otra incidencia o que ignore los filtros.
+
+**Los datos operativos los redacta código** ([`answers.py`](../../services/api/app/agent/answers.py)), no el modelo. Así la
+respuesta solo contiene lo que ha devuelto la fuente, los recuentos son exactos y los datos de las incidencias no salen
+hacia el gateway.
+
+## 5. Fallback
+
+Cada consulta termina en uno de estos resultados (`outcome`):
+
+| `outcome` | Causa | Qué dice el agente |
+| --- | --- | --- |
+| `success` | 200 y contrato correcto | Los datos |
+| `not_found` | 404 que nombra el recurso | «No he encontrado ninguna incidencia con el número 482.» |
+| `timeout` | Más de 5 s | «No he podido confirmar el estado de la incidencia 12 porque el gestor de incidencias no ha respondido a tiempo.» |
+| `connection_error` | Nadie responde | «… no está respondiendo.» |
+| `authentication_error` | 401 o 403 | «… la consulta requiere comprobar los permisos de acceso al gestor de incidencias.» |
+| `http_error` | Otro código, también el 404 de una ruta que no existe | «… ha devuelto un error.» |
+| `invalid_response` | No es JSON o no cumple el contrato | «… ha devuelto datos que no son válidos.» |
+
+El RAG nunca sustituye un dato operativo que falta. En una pregunta mixta se responde lo que sí se ha podido confirmar y se
+dice qué falta.
+
+## 6. Checkpoints y traces
 
 Son dos cosas distintas:
 
@@ -76,49 +176,65 @@ Son dos cosas distintas:
 
 El `thread_id` de los checkpoints es el `trace_id`: una pregunta, un hilo. Un checkpointer duradero
 (`langgraph-checkpoint-sqlite` o `-postgres`) solo hace falta para reanudar conversaciones o esperar la aprobación de una
-persona; es otra dependencia y se decide en la Parte 2. `SupportAgent(rag, checkpointer=…)` ya lo admite.
+persona; es otra dependencia y ninguna de las dos cosas existe todavía. `SupportAgent(rag, checkpointer=…)` ya lo admite.
 
 ### Formato del trace
 
 Sale de los eventos `tasks` que emite LangGraph al empezar y terminar cada nodo
-([`tracing.py`](../../services/api/app/agent/tracing.py)); los nodos no saben que se les observa. Trace real de «¿Cuál es
-la tarifa estándar de almacenamiento en Zaragoza?», enviada por HTTP el 2026-12-27 y leído después de parar la API:
+([`tracing.py`](../../services/api/app/agent/tracing.py)); los nodos no saben que se les observa. La versión 2 del formato
+añade `decision` y `tools`. Trace real de «¿Qué procedimiento aplica a la incidencia 1 y cuál es su estado actual?»,
+grabado el 2026-12-27 sobre los datos semilla (respuesta recortada):
 
 ```json
 {
-  "schema_version": 1,
-  "trace_id": "117edbce-be84-4972-a2b3-9a47a95bf9fa",
-  "started_at": "2026-12-27T12:32:32.394+00:00",
-  "duration_ms": 1734.6,
+  "schema_version": 2,
+  "trace_id": "4ce8ff5a-21fb-4201-9b62-4d84072c19d3",
+  "started_at": "2026-12-27T22:40:57.359+00:00",
+  "duration_ms": 2855.5,
   "status": "answered",
-  "question": { "sha256": "04779bc3fcfdf33c", "chars": 58 },
+  "question": {"sha256": "fdc51ec62323c348", "chars": 71},
   "nodes": [
-    { "step": 1, "node": "receive_question", "status": "ok", "duration_ms": 1.0, "output": {} },
-    { "step": 2, "node": "retrieve_context", "status": "ok", "duration_ms": 997.1, "output": { "chunks": 3 } },
-    { "step": 3, "node": "generate_response", "status": "ok", "duration_ms": 726.9, "output": { "response_chars": 123 } }
+    {"step": 1, "node": "receive_question", "status": "ok", "duration_ms": 0.4, "output": {}},
+    {"step": 2, "node": "select_sources", "status": "ok", "duration_ms": 1136.0, "output": {}},
+    {"step": 3, "node": "check_incidents", "status": "ok", "duration_ms": 20.0, "output": {"outcomes": ["success"]}},
+    {"step": 4, "node": "retrieve_context", "status": "ok", "duration_ms": 552.4, "output": {"chunks": 1}},
+    {"step": 5, "node": "generate_response", "status": "ok", "duration_ms": 1144.3, "output": {"response_chars": 490}},
+    {"step": 6, "node": "compose_response", "status": "ok", "duration_ms": 1.2, "output": {"response_chars": 754}}
   ],
   "routing": [
-    { "from": "receive_question", "to": "retrieve_context" },
-    { "from": "retrieve_context", "to": "generate_response" }
+    {"from": "receive_question", "to": "select_sources"},
+    {"from": "select_sources", "to": "check_incidents"},
+    {"from": "check_incidents", "to": "retrieve_context"},
+    {"from": "retrieve_context", "to": "generate_response"},
+    {"from": "generate_response", "to": "compose_response"}
   ],
-  "retrieval": {
-    "chunks": 3,
-    "sources": [
-      { "source_document": "storage-pricing", "chunk_index": 0, "score": 0.5819 },
-      { "source_document": "carrier-coverage", "chunk_index": 1, "score": 0.4497 },
-      { "source_document": "storage-pricing", "chunk_index": 2, "score": 0.4406 }
-    ]
-  },
-  "answer": "La tarifa estándar de almacenamiento en Zaragoza es **16 EUR por metro cúbico al mes**.  \nFuente: Tarifas de Almacenamiento",
+  "decision": {"sources": ["incidents", "documentation"], "missing": null, "truncated": false},
+  "tools": [
+    {"step": 3, "tool": "incidents", "arguments": {"incident_id": 1}, "outcome": "success", "http_status": 200, "duration_ms": 19.3, "items": 1}
+  ],
+  "retrieval": {"chunks": 1, "sources": [{"source_document": "returns-policy", "chunk_index": 0, "score": 0.4351}]},
+  "answer": "**Según el gestor de incidencias**\n\nLa incidencia 1 está **abierta**. … **Según la documentación** …",
   "error": null
 }
 ```
 
-`status`: `answered`, `no_context`, `invalid_question` o `error`. `routing` solo incluye los nodos con arista
-condicional. `error`, si lo hay: `{code, node}`, más `type` si fue una excepción no prevista.
+- `nodes[].step` y `tools[].step` dan el orden real de ejecución: aquí, primero la incidencia y después el RAG.
+- `routing` incluye los nodos con arista condicional. `error`, si lo hay: `{code, node}`, más `type` si no estaba previsto.
+- `status`:
+
+| Valor | Significado |
+| --- | --- |
+| `answered` | Todo lo que pedía la pregunta tiene respuesta |
+| `partial` | Una parte sí y otra no |
+| `not_found` | La incidencia o el producto no existen |
+| `unavailable` | No se ha podido consultar la fuente |
+| `needs_details` | Falta el número de la incidencia o el producto |
+| `no_context` | La documentación no cubre la pregunta |
+| `invalid_question`, `error` | La API los convierte en 422 y 503 o 500 |
 
 **Qué no se guarda:** el texto de la pregunta (puede llevar datos de un cliente; se guardan su longitud y una huella que
-permite reconocer preguntas repetidas), el texto de los chunks ni el mensaje de las excepciones. La huella no es
+permite reconocer preguntas repetidas), el texto de los chunks, el texto con el que se busca un producto, el título y la
+descripción de las incidencias, el token ni el mensaje de las excepciones. La huella no es
 anonimización: quien ya conozca una pregunta puede comprobar si se hizo. La respuesta sí se guarda, porque sin ella no se
 puede evaluar la calidad.
 
@@ -131,114 +247,160 @@ uv run --env-file .env python -m app.agent.trace_store
 uv run --env-file .env python -m app.agent.trace_store <trace_id>
 ```
 
-En SQLite la tabla se crea sola. En **Supabase hay que aplicar antes**
-[`20261227120000_agent_traces.sql`](../../services/api/migrations/20261227120000_agent_traces.sql); sin ella el agente
-responde igual, pero con `trace_stored: false` y un error en el log.
+En SQLite la tabla se crea sola. En **Supabase hay que aplicar antes**, en este orden:
+
+1. [`20261227120000_agent_traces.sql`](../../services/api/migrations/20261227120000_agent_traces.sql), que crea la tabla.
+2. [`20261227230000_agent_traces_status.sql`](../../services/api/migrations/20261227230000_agent_traces_status.sql), que
+   admite los estados de la Parte 2. Sin ella, los traces `partial`, `not_found`, `unavailable` y `needs_details` no se
+   guardan.
+
+Si falta alguna, el agente responde igual, pero con `trace_stored: false` y un error en el log.
 
 LangGraph instala `langsmith` como dependencia, pero no se usa: solo enviaría datos fuera si se definiera
 `LANGSMITH_TRACING` (o `LANGCHAIN_TRACING_V2`) en el entorno. No la definas sin decidirlo antes.
 
-## 4. API
+## 7. API
 
 `POST /agent/query`, con login:
 
 ```json
-{ "question": "¿Cuál es la tarifa estándar de almacenamiento en Zaragoza?" }
+{ "question": "¿En qué estado está la incidencia 12?" }
 ```
 
 ```json
 {
-  "answer": "La tarifa estándar de almacenamiento en Zaragoza es **16 EUR por metro cúbico al mes**.  \nFuente: Tarifas de Almacenamiento",
+  "answer": "La incidencia 12 está **resuelta**.\n- Categoría: Fallo de entrega\n- Sede: Zaragoza — Oficina\n…",
   "status": "answered",
-  "trace_id": "117edbce-be84-4972-a2b3-9a47a95bf9fa",
+  "trace_id": "12cb2112-dd01-4edc-8c5d-782759bbde41",
   "trace_stored": true
 }
 ```
 
+Los seis primeros estados de la tabla anterior son un 200, también `unavailable`: el agente ha respondido y `answer` dice
+qué no ha podido confirmar.
+
 Desde PowerShell 5.1, con la API en marcha y un token en `$token`:
 
 ```powershell
-$json = @{ question = "¿Cuál es la tarifa estándar de almacenamiento en Zaragoza?" } | ConvertTo-Json
+$json = @{ question = "¿En qué estado está la incidencia 12?" } | ConvertTo-Json
 $body = [Text.Encoding]::UTF8.GetBytes($json)
 Invoke-RestMethod http://127.0.0.1:8000/agent/query -Method Post -ContentType "application/json" -Headers @{ Authorization = "Bearer $token" } -Body $body
 ```
 
 `POST /knowledge/query` no cambia y el backoffice lo sigue usando.
 
-## 5. Evals
+## 8. Evals
 
-Un **eval** comprueba la calidad del comportamiento del agente, no solo que el código funcione. Aquí se separan tres
-pasos:
+Un **eval** comprueba la calidad del comportamiento del agente, no solo que el código funcione. Hay dos, con los modelos
+reales; sus resultados se versionan y [`test_agent_evals.py`](../../tests/pipelines/test_agent_evals.py) los comprueba sin
+red.
 
-1. **Generar** corridas reales: [`scripts/record_agent_runs.py`](../../scripts/record_agent_runs.py) ejecuta los casos
-   de [`cases.json`](../../data/eval/agent/cases.json) con Qdrant y los modelos reales.
-2. **Persistir** el trace: el script lo lee de la base donde ha quedado guardado y, si todos superan los evals, los
-   exporta a [`reference_runs.json`](../../data/eval/agent/reference_runs.json).
-3. **Evaluar offline**: [`tests/pipelines/test_agent_evals.py`](../../tests/pipelines/test_agent_evals.py) lee ese
-   fichero, sin red ni LLM.
+### Corridas completas
+
+[`record_agent_runs.py`](../../scripts/record_agent_runs.py) ejecuta los 13 casos de
+[`cases.json`](../../data/eval/agent/cases.json), lee cada trace de la base y, si todos superan los evals, los guarda en
+[`reference_runs.json`](../../data/eval/agent/reference_runs.json). Las tools consultan por HTTP una instancia real de la API
+que arranca el script, con bases temporales y los datos semilla oficiales: no toca los datos del desarrollador.
 
 | Eval | Comprueba |
 | --- | --- |
-| 1. Orden | Recepción → recuperación → generación, según el trace |
-| 2. Sin contexto | Cero chunks, pasa por `no_context_response`, no genera y lo reconoce en la respuesta |
-| 3. Anclaje | La respuesta da el dato documentado (30 días de devolución; compensación del 5 %), se recuperó de su documento y no lo contradice. El dato se busca también en el documento: si la política cambia, el eval falla |
-| 4. Pregunta vacía | No llega a recuperación |
+| Orden y estado | Los nodos ejecutados, en orden, y el `status` |
+| Fuentes | Las elegidas, y las tools con sus argumentos exactos y su resultado |
+| Datos operativos | El estado o las unidades de la respuesta son los que da la API, consultada aparte, y no hay otros |
+| Fallback | Con la incidencia 482 (no existe), el gestor caído o sin responder: lo reconoce y no da ningún estado |
+| Sin contexto | No genera y lo reconoce |
+| Anclaje | La respuesta da el dato documentado, que se busca también en el documento |
+| Fidelidad | Ninguna cifra de la parte documental falta en los documentos recuperados (KPI del BRIEFING) |
 
-Otros tests alteran un trace correcto (orden cambiado, «130 días», respuesta inventada…) y comprueban que cada eval lo
-detecta. Los evals offline juzgan corridas ya grabadas: hay que **volver a grabarlas** si cambian el grafo, los modelos,
-el prompt o la documentación.
+La caída y el timeout son fallos de red reales: un puerto en el que nadie escucha y otro que acepta la conexión pero no
+contesta. Resultado: **13 de 13**.
 
-## 6. Comandos
+### Enrutamiento
+
+[`evaluate_agent_routing.py`](../../scripts/evaluate_agent_routing.py) envía al router las 29 preguntas de
+[`routing_cases.json`](../../data/eval/agent/routing_cases.json) y escribe el resultado de cada decisión en
+[`routing_eval.json`](../../data/eval/agent/routing_eval.json).
+
+| Métrica | Cómo se calcula | Mínimo | Resultado |
+| --- | --- | --- | --- |
+| `routing_accuracy` | Decisiones con exactamente las fuentes esperadas | 0,90 | 0,989 |
+| `incidents_`, `inventory_` y `documentation_accuracy` | Decisiones que aciertan si esa fuente hacía falta | — | 1,000 · 0,989 · 1,000 |
+| `invocation_precision` | Llamadas a tools con los argumentos exactos, sobre las hechas | 0,90 | 1,000 |
+| `invocation_recall` | Lo mismo, sobre las esperadas | — | 0,985 |
+| `isolation` | Preguntas de un solo tipo que no usan fuentes del otro | 0,95 | 1,000 |
+
+Resultado de 87 decisiones (29 preguntas, 3 veces cada una). El único fallo: una vez pidió el producto en «Dime cómo está la
+incidencia 40 y cuántos auriculares quedan en Los Ángeles», aunque estaba en la pregunta. Los mínimos los fija este
+proyecto; el BRIEFING no da ninguno para el enrutamiento.
+
+**Limitaciones de los evals:** son 29 preguntas escritas por quien hizo el prompt, y 16 (`split: seen`) son del enunciado,
+parecidas a sus ejemplos o han motivado un cambio; las otras 13 (`unseen`), no. Con preguntas reales el acierto puede ser
+menor. La fidelidad no detecta una cifra correcta atribuida a otra cosa. Hay que **repetir los dos** si cambian el grafo,
+los modelos, los prompts o la documentación.
+
+## 9. Configuración y comandos
+
+Variables, en `services/api/.env`: las del RAG, `DATABASE_URL` para los traces (sin ella, SQLite local) y una nueva,
+opcional:
+
+| Variable | Por defecto | Uso |
+| --- | --- | --- |
+| `TRACKFLOW_API_URL` | `http://127.0.0.1:8000` | Dirección de la API en la que están los gestores. Recibe el token de quien pregunta. **Cámbiala si arrancas la API en otro puerto** |
 
 Desde la raíz, con Qdrant en marcha e indexado (`docker compose up -d qdrant`; ver `docs/rag/rag-design.md`):
 
 ```powershell
 # Evals offline (sin red)
 uv run --project services/api python -m pytest tests/pipelines/test_agent_evals.py -v
-# Todos los tests de pipelines, RAG incluido
-uv run --project services/api python -m pytest tests/pipelines
-# Volver a grabar las corridas de referencia (usa los modelos reales)
+# Volver a grabar las corridas completas (modelos reales)
 uv run --project services/api --env-file services/api/.env python scripts/record_agent_runs.py
+# Volver a medir el enrutamiento (modelo real; por defecto, 2 repeticiones; el resultado versionado usa 3)
+uv run --project services/api --env-file services/api/.env python scripts/evaluate_agent_routing.py --repetitions 3
 ```
 
-Desde `services/api`, los tests del grafo y del endpoint:
+No lances los dos últimos a la vez: comparten el límite de 40 peticiones por minuto del gateway.
+
+Desde `services/api`, la API (con los gestores y el agente) y los tests:
 
 ```powershell
-uv run pytest tests/test_agent.py tests/test_agent_endpoint.py
+uv run --env-file .env uvicorn app.main:app --port 8000
+uv run pytest tests/test_agent.py tests/test_agent_tools.py tests/test_agent_endpoint.py
 ```
 
-**Variables de entorno:** las del RAG (`GEEKS_LLM_API_KEY`, `GEEKS_LLM_BASE_URL`, `RAG_EMBEDDING_MODEL`,
-`RAG_GENERATION_MODEL`, `QDRANT_URL`) y `DATABASE_URL` para los traces (sin ella, SQLite local). El agente no añade
-ninguna.
-
-## 7. Decisiones
+## 10. Decisiones
 
 | Decisión | Motivo |
 | --- | --- |
 | Agente en `services/api/app/agent/` y no en `agents/` | Lo sirve la API y usa su base, su autenticación y su entorno |
 | Endpoint nuevo en vez de cambiar `/knowledge/query` | El backoffice depende de su contrato |
-| Traces en la base existente, en su propia tabla | Sin infraestructura ni dependencias nuevas; mismo patrón que `telemetry_events` y `task_dead_letters` |
+| Gestores por HTTP y no llamando a sus funciones | Pasa por su contrato, su autenticación y sus errores, y seguirá valiendo si se separan de la API |
+| Token de quien pregunta en vez de una cuenta de servicio | El agente nunca ve más que esa persona; sin secretos nuevos |
+| *Tool calling* con el SDK de OpenAI, sin `bind_tools` ni `ToolNode` | Ya se usa ese SDK. `ToolNode` exige un estado de mensajes de LangChain y `bind_tools`, otra dependencia |
+| Las tools se ejecutan en nodos, no en un bucle del modelo | Orden y número de consultas acotados y visibles en el trace |
+| `tool_choice="auto"` | Con `required`, este modelo pide una sola función aunque hagan falta dos |
+| Datos operativos redactados por código | No se pueden inventar y no salen hacia el gateway |
+| `httpx2` pasa de dependencia de desarrollo a dependencia directa | Ya estaba instalado (lo usa `openai`): no añade ningún paquete |
+| Traces en la base existente, en su propia tabla | Sin infraestructura nueva; mismo patrón que `telemetry_events`. |
 | Checkpoints en memoria | Cada pregunta es independiente: nada que reanudar tras un reinicio |
 | Si el trace no se guarda, la respuesta se devuelve igual | La observabilidad no debe tumbar el servicio; `trace_stored` lo dice |
-| La pregunta vacía la rechaza el grafo, no Pydantic | La regla vive en un solo sitio y deja trace |
-| Carga del RAG movida de `routes/knowledge.py` a `app/rag_pipeline.py` | La comparten los dos endpoints; el comportamiento no cambia |
 
-## 8. Limitaciones
+## 11. Limitaciones
 
-- Sin memoria de conversación: cada pregunta es independiente.
-- `status: answered` significa que hubo contexto y el modelo respondió. Si los chunks eran parecidos pero no contenían el
-  dato, la propia respuesta lo dice y el estado sigue siendo `answered`.
-- Los checkpoints son de un solo proceso: con varios workers, cada uno tiene los suyos.
-- Los traces no caducan ni hay endpoint para consultarlos: solo la consola.
-- Los evals cubren cuatro casos. El anclaje se comprueba por el dato literal, no por el sentido de toda la respuesta.
+- **Sin memoria de conversación.** «¿Y la anterior?» no se puede resolver: el agente pide el número.
+- **La documentación no tiene procedimientos de incidencias.** Cubre devoluciones, SLA, transportistas y tarifas. Ante «¿qué
+  procedimiento aplica a la incidencia…?» da lo relacionado y reconoce que no hay uno específico.
+- La respuesta sobre una incidencia no incluye su título ni su descripción: están en el gestor.
+- El agente se llama a sí mismo por HTTP: cada consulta ocupa otro hilo de la API. Con muchas preguntas simultáneas, una
+  consulta podría esperar hasta el timeout y acabar en `unavailable`.
+- El timeout es por fase, no total: una fuente que enviara datos muy despacio podría superar los 5 s.
+- Si se supera el límite del gateway, el router falla al momento, pero `retrieve()` y `generate_answer()` conservan los
+  reintentos del Hito 7 y pueden tardar 60 s más.
+- Los checkpoints son de un solo proceso y los traces no caducan; solo se consultan por consola.
 - No funciona en producción mientras la imagen no incluya `data/` ni haya Qdrant allí (pendiente desde el Hito 7).
 
-## 9. Puntos de extensión para la Parte 2
+## 12. Cómo ampliarlo
 
-- **Nodo nuevo:** una función en `nodes.py` y su `add_node` en `graph.py`. El trace lo recoge sin cambios.
-- **Tool:** se llama desde un nodo; si necesita datos de otro nodo, se añade la clave al estado.
-- **Decisión nueva:** una función pura y `add_conditional_edges` con sus destinos. El campo `routing` la incluye sola.
-- **Estado:** añade la clave a `AgentState` e inicialízala en `receive_question`.
-- **Evals:** un caso en `cases.json`, su evaluador en
-  [`data/process/agent_evaluation.py`](../../data/process/agent_evaluation.py) si hace falta, y volver a grabar.
+- **Otra fuente operativa:** su contrato y su función de consulta con `OperationalApi`, su entrada en `FUNCTIONS`
+  (`routing.py`), su nodo y sus aristas, y su redacción en `answers.py`.
+- **Casos de eval:** añádelos a `cases.json` o `routing_cases.json` y vuelve a ejecutar los scripts.
 - **Conversaciones:** checkpointer duradero y un `thread_id` por conversación, separado del `trace_id`.

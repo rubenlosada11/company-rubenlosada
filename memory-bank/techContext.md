@@ -202,7 +202,8 @@ Agente de soporte con LangGraph (**desde la raíz**; mismas variables y Qdrant q
 | --- | --- |
 | Evals offline (sin red) | `uv run --project services/api python -m pytest tests/pipelines/test_agent_evals.py -v` |
 | Grabar las corridas de referencia (modelos reales) | `uv run --project services/api --env-file services/api/.env python scripts/record_agent_runs.py` |
-| Tests del grafo y del endpoint (desde `services/api`) | `uv run pytest tests/test_agent.py tests/test_agent_endpoint.py` |
+| Medir el enrutamiento (modelo real; no a la vez que la grabación: 40 peticiones/min) | `uv run --project services/api --env-file services/api/.env python scripts/evaluate_agent_routing.py` |
+| Tests del grafo, las tools y el endpoint (desde `services/api`) | `uv run pytest tests/test_agent.py tests/test_agent_tools.py tests/test_agent_endpoint.py` |
 | Consultar traces (desde `services/api`) | `uv run --env-file .env python -m app.agent.trace_store [trace_id]` |
 
 Analizador de incidencias (Python ≥ 3.11 del sistema, sin instalar nada):
@@ -752,6 +753,21 @@ Rama `feature/langgraph-agent-base` (2026-12-27). Diseño y motivos: `docs/agent
 | Traces en `agent_traces` (`DATABASE_URL`), a partir de los eventos `tasks` de LangGraph; sin el texto de la pregunta | Patrón de `telemetry_events` y `task_dead_letters` |
 | Grafo compilado al arrancar: mal construido → la API no arranca; sin `data/` → agente 503 | Fallo temprano sin romper la imagen de producción |
 | Evals sobre traces reales versionados (`data/eval/agent/`), con el dato comprobado también en el documento fuente | Offline y reproducibles; si cambia la política, el eval avisa |
+
+## Decisiones técnicas del agente de soporte con LangGraph (Parte 2)
+
+Rama `feature/langgraph-external-tools` (2026-12-27). Diseño y motivos: `docs/agent/langgraph-agent.md` §10.
+
+| Decisión | Motivo |
+| --- | --- |
+| Gestores por HTTP (`TRACKFLOW_API_URL`, por defecto `http://127.0.0.1:8000`), no en proceso | Mismo contrato, permisos y errores que el resto de clientes |
+| Token de quien pregunta, en `AgentContext` y no en el estado | Sin cuenta de servicio; no llega a checkpoints ni traces |
+| *Tool calling* con el SDK de OpenAI; sin `bind_tools` ni `ToolNode` | Sin LangChain; las tools son nodos y el orden queda en el trace |
+| Un identificador que no está escrito en la pregunta se descarta | El modelo no puede inventar qué consultar |
+| Datos operativos redactados por código | No se inventan ni salen hacia el gateway |
+| Router sin reintentos | El gateway limita a 40 peticiones/min y pide esperar 60 s |
+| `httpx2` de desarrollo a dependencia directa | Ya instalado por `openai` |
+| Los estados nuevos de un trace necesitan migración en PostgreSQL | El `CHECK` no existe en SQLite; un test compara ambos |
 
 ## Restricciones y cosas que el agente NO debe cambiar unilateralmente
 

@@ -38,9 +38,9 @@ Esta carpeta contiene la **documentación transversal** del monorepo: guías de 
   `embed`, `retrieve`, `generate_answer`, `query`), corpus de `company-knowledge-base/`, chunking semántico, modelos de
   4Geeks, Qdrant (`trackflow_knowledge`, coseno, idempotencia), umbral, Recall@3, `POST /knowledge/query`, interfaz
   `/conocimiento`, tests y configuración.
-- [`agent/langgraph-agent.md`](./agent/langgraph-agent.md) — **agente de soporte con LangGraph** (Parte 1): grafo, estado,
-  nodos que reutilizan `retrieve()` y `generate_answer()`, routing, checkpoints, traces (`agent_traces`),
-  `POST /agent/query`, evals offline, limitaciones y puntos de extensión para la Parte 2.
+- [`agent/langgraph-agent.md`](./agent/langgraph-agent.md) — **agente de soporte con LangGraph**: grafo, enrutamiento entre
+  el RAG y las tools de solo lectura de incidencias e inventario, contratos, timeout y fallback, traces (`agent_traces`),
+  `POST /agent/query`, evals, configuración y limitaciones.
 - [`telemetry/nightly-export.md`](./telemetry/nightly-export.md) — proceso nocturno de telemetría (DEV-53): script
   independiente de la API que exporta el día a CSV y lanza el pipeline en un subprocess, tabla `job_runs` (máquina de
   estados, candado atómico con índice único parcial, idempotencia por fecha), `cron`, logs, pruebas y limitaciones.

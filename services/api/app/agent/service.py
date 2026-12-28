@@ -12,7 +12,10 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import StateSnapshot
 
 from app.agent.graph import AgentBuildError, build_graph
-from app.agent.state import AgentState
+from app.agent.nodes import Router
+from app.agent.operational_api import OperationalApi
+from app.agent.routing import SourceRouter
+from app.agent.state import AgentContext, AgentState
 from app.agent.trace_store import TraceStorageError, save_trace
 from app.agent.tracing import RunStatus, TraceRecorder
 from app.rag_pipeline import load_rag_pipeline
@@ -45,15 +48,24 @@ class SupportAgent:
     pierden al reiniciar**. Lo duradero es el trace. Con un checkpointer propio, su retención es cosa de quien lo pasa.
     """
 
-    def __init__(self, rag: Any, checkpointer: BaseCheckpointSaver | None = None) -> None:
+    def __init__(
+        self,
+        rag: Any,
+        checkpointer: BaseCheckpointSaver | None = None,
+        *,
+        router: Router | None = None,
+        api: OperationalApi | None = None,
+    ) -> None:
         self._checkpointer = checkpointer or InMemorySaver()
         self._threads: deque[str] | None = deque() if checkpointer is None else None
         self._threads_lock = threading.Lock()
-        self.graph = build_graph(rag, self._checkpointer)
+        self.graph = build_graph(rag, router or SourceRouter(rag), api or OperationalApi(), self._checkpointer)
         self._conditional_nodes = {edge.source for edge in self.graph.get_graph().edges if edge.conditional}
 
-    def ask(self, question: str) -> AgentRun:
-        """Una ejecución completa. Los fallos previstos salen en `status`/`error`; los imprevistos se relanzan.
+    def ask(self, question: str, access_token: str | None = None) -> AgentRun:
+        """Una ejecución completa. `access_token`: el de quien pregunta, para consultar los gestores en su nombre.
+
+        Los fallos previstos salen en `status`/`error`; los imprevistos se relanzan.
 
         En los dos casos se guarda el trace. Si no se puede guardar, la respuesta no se pierde: `trace_stored=False`.
         """
@@ -62,7 +74,10 @@ class SupportAgent:
         state: AgentState = {}
         try:
             for mode, payload in self.graph.stream(
-                {"question": question}, self._config(trace_id), stream_mode=["tasks", "values"]
+                {"question": question},
+                self._config(trace_id),
+                context=AgentContext(access_token),
+                stream_mode=["tasks", "values"],
             ):
                 if mode == "tasks":
                     recorder.on_task(payload)

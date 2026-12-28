@@ -39,9 +39,9 @@ This folder holds **cross-cutting documentation** for the monorepo: architecture
 - [`rag/rag-design.md`](./rag/rag-design.md) — RAG knowledge base (Milestone 7, in Spanish): architecture, corpus,
   semantic chunking, 4Geeks models, Qdrant, similarity threshold, Recall@3, `POST /knowledge/query`, the `/conocimiento`
   backoffice page, tests and configuration.
-- [`agent/langgraph-agent.md`](./agent/langgraph-agent.md) — LangGraph support agent (Part 1, in Spanish): graph, state,
-  nodes reusing `retrieve()` and `generate_answer()`, routing, checkpoints, traces (`agent_traces`), `POST /agent/query`,
-  offline evals, limitations and extension points for Part 2.
+- [`agent/langgraph-agent.md`](./agent/langgraph-agent.md) — LangGraph support agent (in Spanish): graph, routing between the RAG
+  and the read-only incident and inventory tools, contracts, timeout and fallback, traces (`agent_traces`),
+  `POST /agent/query`, evals, configuration and limitations.
 - [`telemetry/nightly-export.md`](./telemetry/nightly-export.md) — nightly telemetry process (DEV-53, in Spanish):
   standalone script that exports the day to CSV and runs the pipeline in a subprocess, `job_runs` table (state
   machine, atomic lock via a partial unique index, per-date idempotency), cron, logs, tests and limitations.
