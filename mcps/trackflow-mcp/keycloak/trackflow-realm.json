@@ -1,0 +1,242 @@
+{
+  "realm": "trackflow",
+  "enabled": true,
+  "displayName": "TrackFlow (pruebas del servidor MCP)",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      {
+        "name": "incidents-operator",
+        "description": "Puede registrar incidencias y cambiar su estado"
+      }
+    ]
+  },
+  "clientScopes": [
+    {
+      "name": "basic",
+      "description": "Identificador del titular del token (sub)",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "incidents:read",
+      "description": "Consultar incidencias",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Consultar incidencias"
+      },
+      "protocolMappers": [
+        {
+          "name": "audiencia-servidor-mcp",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${MCP_SERVER_URL}",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "incidents:write",
+      "description": "Registrar incidencias",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Registrar incidencias"
+      },
+      "protocolMappers": [
+        {
+          "name": "audiencia-servidor-mcp",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${MCP_SERVER_URL}",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "incidents:manage",
+      "description": "Cambiar el estado de las incidencias",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Cambiar el estado de las incidencias"
+      },
+      "protocolMappers": [
+        {
+          "name": "audiencia-servidor-mcp",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${MCP_SERVER_URL}",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "inventory:read",
+      "description": "Consultar el inventario",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Consultar el inventario"
+      },
+      "protocolMappers": [
+        {
+          "name": "audiencia-servidor-mcp",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${MCP_SERVER_URL}",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "defaultDefaultClientScopes": [
+    "basic"
+  ],
+  "scopeMappings": [
+    {
+      "clientScope": "incidents:write",
+      "roles": [
+        "incidents-operator"
+      ]
+    },
+    {
+      "clientScope": "incidents:manage",
+      "roles": [
+        "incidents-operator"
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "trackflow-support-agent",
+      "name": "Agente de soporte de TrackFlow",
+      "description": "client_credentials. Solo lectura: no tiene asignados los scopes de escritura.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${SUPPORT_AGENT_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "basic"
+      ],
+      "optionalClientScopes": [
+        "incidents:read",
+        "inventory:read"
+      ]
+    },
+    {
+      "clientId": "mcp-inspector",
+      "name": "MCP Inspector",
+      "description": "Cliente público para probar el servidor: authorization code con PKCE.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "consentRequired": true,
+      "redirectUris": [
+        "http://127.0.0.1:6274/oauth/callback",
+        "http://localhost:6274/oauth/callback"
+      ],
+      "webOrigins": [
+        "http://127.0.0.1:6274",
+        "http://localhost:6274"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "basic"
+      ],
+      "optionalClientScopes": [
+        "incidents:read",
+        "incidents:write",
+        "incidents:manage",
+        "inventory:read"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "operador",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "operador@trackflow.test",
+      "firstName": "Operador",
+      "lastName": "de pruebas",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${TEST_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "incidents-operator"
+      ]
+    },
+    {
+      "username": "consulta",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "consulta@trackflow.test",
+      "firstName": "Consulta",
+      "lastName": "de pruebas",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${TEST_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": []
+    }
+  ]
+}
