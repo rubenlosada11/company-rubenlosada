@@ -144,7 +144,8 @@ método, `get`**. No pueden crear ni modificar nada.
 
 **Los datos operativos los redacta código** ([`answers.py`](../../services/api/app/agent/answers.py)), no el modelo. Así la
 respuesta solo contiene lo que ha devuelto la fuente, los recuentos son exactos y los datos de las incidencias no salen
-hacia el gateway.
+hacia el gateway. La excepción es la **categoría** de la incidencia: en una pregunta mixta se añade a la búsqueda documental
+(§3).
 
 ## 5. Fallback
 
@@ -378,7 +379,7 @@ uv run pytest tests/test_agent.py tests/test_agent_tools.py tests/test_agent_end
 | *Tool calling* con el SDK de OpenAI, sin `bind_tools` ni `ToolNode` | Ya se usa ese SDK. `ToolNode` exige un estado de mensajes de LangChain y `bind_tools`, otra dependencia |
 | Las tools se ejecutan en nodos, no en un bucle del modelo | Orden y número de consultas acotados y visibles en el trace |
 | `tool_choice="auto"` | Con `required`, este modelo pide una sola función aunque hagan falta dos |
-| Datos operativos redactados por código | No se pueden inventar y no salen hacia el gateway |
+| Datos operativos redactados por código | No se pueden inventar y no salen hacia el gateway, salvo la categoría en las preguntas mixtas |
 | `httpx2` pasa de dependencia de desarrollo a dependencia directa | Ya estaba instalado (lo usa `openai`): no añade ningún paquete |
 | Traces en la base existente, en su propia tabla | Sin infraestructura nueva; mismo patrón que `telemetry_events`. |
 | Checkpoints en memoria | Cada pregunta es independiente: nada que reanudar tras un reinicio |

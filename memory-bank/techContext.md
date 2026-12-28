@@ -764,7 +764,7 @@ Rama `feature/langgraph-external-tools` (2026-12-27). Diseño y motivos: `docs/a
 | Token de quien pregunta, en `AgentContext` y no en el estado | Sin cuenta de servicio; no llega a checkpoints ni traces |
 | *Tool calling* con el SDK de OpenAI; sin `bind_tools` ni `ToolNode` | Sin LangChain; las tools son nodos y el orden queda en el trace |
 | Un identificador que no está escrito en la pregunta se descarta | El modelo no puede inventar qué consultar |
-| Datos operativos redactados por código | No se inventan ni salen hacia el gateway |
+| Datos operativos redactados por código | No se inventan ni salen hacia el gateway, salvo la categoría de la incidencia en las preguntas mixtas |
 | Router sin reintentos | El gateway limita a 40 peticiones/min y pide esperar 60 s |
 | `httpx2` de desarrollo a dependencia directa | Ya instalado por `openai` |
 | Los estados nuevos de un trace necesitan migración en PostgreSQL | El `CHECK` no existe en SQLite; un test compara ambos |
