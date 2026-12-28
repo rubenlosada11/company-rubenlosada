@@ -6,14 +6,13 @@
 
 ## Estado actual (resumen)
 
-- **Rama de trabajo:** `feature/langgraph-external-tools` (parte de `feature/langgraph-agent-closeout`, PR #39). Último
-  trabajo fusionado, PR #38 (`main` @ `34c6e6a`).
+- **Rama de trabajo:** ninguna abierta; último trabajo fusionado, PR #40 (`main` @ `fdac5fe`).
 - **Agente de soporte con LangGraph — Parte 2, herramientas externas** (práctica sin número de hito): el agente decide si
   la pregunta necesita el RAG, el gestor de incidencias, el inventario o varios (*tool calling* del modelo de generación) y
   consulta los gestores reales por HTTP, solo con `GET`, 5 s de timeout y el token de quien pregunta. Si una fuente falla o
   el dato no existe, lo dice y no lo sustituye por el RAG. Los datos operativos los redacta código, no el modelo. Evals: 13
-  corridas completas y 87 decisiones de enrutamiento (0,989 de acierto). **Falta aplicar en Supabase**
-  `20261227230000_agent_traces_status.sql`: hasta entonces no se guardan los traces de los estados nuevos. Diseño:
+  corridas completas y 87 decisiones de enrutamiento (0,989 de acierto). PR #40 fusionada y
+  `20261227230000_agent_traces_status.sql` aplicada en Supabase el 2026-12-28. Diseño:
   [`docs/agent/langgraph-agent.md`](../docs/agent/langgraph-agent.md).
 - **Agente de soporte con LangGraph — Parte 1** (práctica sin número de hito): grafo en
   [`services/api/app/agent/`](../services/api/app/agent/) que reutiliza `retrieve()` y `generate_answer()` sin cambiar el
@@ -1885,7 +1884,8 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
   gateway admite 40 peticiones por minuto y el SDK esperaba 60 s en silencio (el router ya no reintenta); con una llamada
   por incidencia, «la 8 y la 15» consultaba a veces solo la 8 (ahora son listas).
 - **En Supabase** quedan 6 traces de esta prueba en `agent_traces`; no se ha escrito en ninguna otra tabla.
-- **Pendiente:** aplicar la migración en Supabase, fusionar la PR y crear la ficha de Notion.
+- **Cierre (2026-12-28):** PR #40 fusionada (`fdac5fe`) y migración aplicada en Supabase: admite los cuatro estados nuevos y
+  rechaza uno desconocido (probado con inserciones deshechas); filas, RLS y permisos iguales. Ficha de Notion creada.
 
 ## Trabajo pendiente
 
@@ -2020,6 +2020,6 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
     Qdrant y variables del RAG en producción (`docker-compose.prod.yml`, decisión de infraestructura), métrica
     automática de *faithfulness* y ampliar el conjunto de evaluación (paráfrasis y preguntas multi-documento).
 21. Agente de soporte con LangGraph: Parte 1 fusionada (PR #38, `34c6e6a`), migración aplicada en Supabase y ficha de
-    Notion creada. Parte 2 en `feature/langgraph-external-tools`: aplicar `20261227230000_agent_traces_status.sql` en
-    Supabase, fusionar y ficha de Notion. Después: conversaciones, retención de traces y procedimientos de incidencias en la
-    base de conocimiento (`docs/agent/langgraph-agent.md` §11).
+    Notion creada. Parte 2 fusionada (PR #40, `fdac5fe`), con su migración aplicada y su ficha. Pendiente, sin fecha:
+    conversaciones, retención de traces y procedimientos de incidencias en la base de conocimiento
+    (`docs/agent/langgraph-agent.md` §11).

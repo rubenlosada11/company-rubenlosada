@@ -1,7 +1,8 @@
 """Redacción de los datos operativos y composición de la respuesta final.
 
 Los datos de incidencias y stock los redacta este código, no el modelo: la respuesta solo puede contener lo que ha
-devuelto la fuente, y esos datos no salen hacia el gateway del LLM.
+devuelto la fuente, y esos datos no salen hacia el gateway del LLM (salvo la
+categoría de la incidencia, que `documentation_question` añade a la búsqueda documental).
 """
 
 from collections.abc import Mapping, Sequence
