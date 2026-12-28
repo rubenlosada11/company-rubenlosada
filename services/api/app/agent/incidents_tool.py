@@ -1,15 +1,16 @@
-"""Tool del gestor de incidencias: `GET /api/incidents/{id}` y `GET /api/incidents` (solo lectura).
+"""Consulta del gestor de incidencias con las tools MCP `get_incident` y `list_incidents` (solo lectura).
 
 Contexto de campos y valores: `CONTEXT-gestor-incidencias.es.md`. Los enumerados son los de la propia API.
 """
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
+from collections.abc import Sequence
+from typing import Any
 
-from app.agent.operational_api import OperationalApi
-from app.agent.tools import ToolResult, tool_result
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from app.agent.mcp_client import McpResponse, McpTools
+from app.agent.tools import MAX_LISTED, ToolResult, tool_result
 from app.incident_models import Branch, IncidentCategory, IncidentOrigin, IncidentStatus
-
-PATH = "/api/incidents"
 
 
 class IncidentFilters(BaseModel):
@@ -57,8 +58,8 @@ class IncidentQuery(IncidentFilters):
 class IncidentFacts(BaseModel):
     """Salida: los campos con valores cerrados y las fechas, con los nombres de la API.
 
-    `title` y `description` se descartan a propósito: son texto libre que puede llevar datos de un cliente, y la
-    respuesta del agente se guarda en su trace.
+    El servidor MCP no envía `title` ni `description`: son texto libre que puede llevar datos de un cliente. Si algún día
+    los enviara, aquí se descartarían, porque la respuesta del agente se guarda en su trace.
     """
 
     model_config = ConfigDict(extra="ignore")
@@ -72,26 +73,39 @@ class IncidentFacts(BaseModel):
     updated_at: AwareDatetime
 
 
-_facts_list = TypeAdapter(list[IncidentFacts])
+class IncidentPage(BaseModel):
+    total: int = Field(ge=0)
+    incidents: list[IncidentFacts]
 
 
-def lookup_incidents(query: IncidentQuery, api: OperationalApi, token: str | None) -> ToolResult:
+def lookup_incidents(queries: Sequence[IncidentQuery], mcp: McpTools) -> list[ToolResult]:
+    responses = mcp.call([_tool_call(query) for query in queries])
+    return [_result(query, response) for query, response in zip(queries, responses, strict=True)]
+
+
+def _tool_call(query: IncidentQuery) -> tuple[str, dict[str, Any]]:
     arguments = query.model_dump(mode="json", exclude_none=True)
-    if query.incident_id is not None:
-        response = api.get(f"{PATH}/{query.incident_id}", token, resource_id=query.incident_id)
-        payload = [response.body]
-    else:
-        response = api.get(PATH, token, params=arguments)
-        payload = response.body
+    return ("get_incident", arguments) if "incident_id" in arguments else (
+        "list_incidents",
+        {**arguments, "limit": MAX_LISTED},
+    )
+
+
+def _result(query: IncidentQuery, response: McpResponse) -> ToolResult:
+    arguments = query.model_dump(mode="json", exclude_none=True)
     if response.outcome != "success":
         return tool_result("incidents", arguments, response)
     try:
-        facts = _facts_list.validate_python(payload)
+        if query.incident_id is not None:
+            page = IncidentPage(total=1, incidents=[IncidentFacts.model_validate(response.data)])
+        else:
+            page = IncidentPage.model_validate(response.data)
     except ValidationError:
         return tool_result("incidents", arguments, response, outcome="invalid_response")
-    items = [item.model_dump(mode="json") for item in facts]
+    items = [item.model_dump(mode="json") for item in page.incidents]
     # La fuente tiene que haber respondido a lo que se le ha preguntado.
     expected = {"id": query.incident_id} if query.incident_id is not None else arguments
-    if any(item[field] != value for item in items for field, value in expected.items()):
+    matches = all(item[field] == value for item in items for field, value in expected.items())
+    if not matches or len(items) != min(page.total, MAX_LISTED):
         return tool_result("incidents", arguments, response, outcome="invalid_response")
-    return tool_result("incidents", arguments, response, items)
+    return tool_result("incidents", arguments, response, items, page.total)

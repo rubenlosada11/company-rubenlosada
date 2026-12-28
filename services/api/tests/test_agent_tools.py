@@ -1,23 +1,25 @@
-"""Tools del agente: cliente HTTP de solo lectura, incidencias, inventario, enrutamiento y redacción.
+"""Consultas del agente: incidencias, inventario, enrutamiento y redacción.
 
-Los fallos de red se simulan con `httpx2.MockTransport`; las consultas correctas van contra las rutas reales de la API
-(`TestClient`), con las bases temporales de `conftest.py`.
+Las consultas correctas llegan a las rutas reales de la API (`TestClient`), con las bases temporales de `conftest.py`, a
+través del doble del servidor MCP (`mcp_double.py`). El cliente MCP se prueba en `test_agent_mcp_client.py`.
 """
 
 import json
 from types import SimpleNamespace
 
+import httpx
 import httpx2
 import openai
 import pytest
 from app.agent import answers, routing
 from app.agent.incidents_tool import IncidentQuery, lookup_incidents
 from app.agent.inventory_tool import StockQuery, lookup_stock, matches_text
-from app.agent.operational_api import FAILURES, TIMEOUT_SECONDS, OperationalApi, get_api_url
+from app.agent.mcp_client import FAILURES, McpTools
 from app.agent.routing import RoutingError, SourceRouter, build_plan
 from app.incident_models import Branch, IncidentCategory, IncidentOrigin, IncidentStatus
-from app.security import ConfigError
 from pydantic import ValidationError
+
+from tests.mcp_double import answering, broken, over_the_api, refusing
 
 INCIDENT = {
     "id": 7,
@@ -32,106 +34,36 @@ INCIDENT = {
 }
 
 
-def mock_api(handler) -> OperationalApi:
-    return OperationalApi(httpx2.Client(base_url="http://api.test", transport=httpx2.MockTransport(handler)))
-
-
-def respond(status=200, body=None, **kwargs):
-    kwargs = kwargs or {"json": body}
-    return mock_api(lambda request: httpx2.Response(status, **kwargs))
-
-
-def failing(error):
-    def handler(request):
-        raise error("detalle interno", request=request)
-
-    return mock_api(handler)
-
-
 FAULTS = [
-    (failing(httpx2.ReadTimeout), "timeout"),
-    (failing(httpx2.ConnectTimeout), "timeout"),
-    (failing(httpx2.ConnectError), "connection_error"),
-    (respond(500, {"detail": "Error interno del servidor."}), "http_error"),
-    (respond(422, {"detail": []}), "http_error"),
-    (respond(302, headers={"location": "http://otro.test"}), "http_error"),
-    (respond(401, {"detail": "Token no válido."}), "authentication_error"),
-    (respond(403, {"detail": "Sin permiso"}), "authentication_error"),
-    (respond(200, content=b"<html>no es JSON</html>"), "invalid_response"),
-    (respond(200, {"inesperado": True}), "invalid_response"),
-    # 404 de una ruta que no existe (URL mal configurada): no significa que la incidencia no exista.
-    (respond(404, {"detail": "Not Found"}), "http_error"),
+    (broken(httpx.ReadTimeout, "initialize"), "timeout"),
+    (broken(httpx.ConnectError, "initialize"), "connection_error"),
+    (broken(httpx.Response(500), "initialize"), "http_error"),
+    (broken(httpx.Response(403), "initialize"), "authentication_error"),
+    (refusing("backend_unavailable: detalle interno"), "connection_error"),
+    (refusing("backend_error: detalle interno"), "http_error"),
+    (answering({"inesperado": True}), "invalid_response"),
+    (McpTools(None), "not_configured"),
 ]
 
 
-# --- Cliente HTTP ------------------------------------------------------------------------------------------------------
+def one_incident(query, mcp):
+    (result,) = lookup_incidents([query], mcp)
+    return result
 
 
-def test_the_client_has_an_explicit_timeout_and_does_not_follow_redirects(monkeypatch):
-    monkeypatch.delenv("TRACKFLOW_API_URL", raising=False)
-    client = OperationalApi()._client
-    assert TIMEOUT_SECONDS == 5.0
-    assert client.timeout == httpx2.Timeout(5.0)
-    assert client.follow_redirects is False and client.trust_env is False
-    assert str(client.base_url).rstrip("/") == "http://127.0.0.1:8000"
+def one_stock(query, mcp):
+    (result,) = lookup_stock([query], mcp)
+    return result
 
 
-@pytest.mark.parametrize("url", ["127.0.0.1:8000", "ftp://api", "http://", "http://usuario:clave@api", "http://api?x=1"])
-def test_an_invalid_api_url_is_a_configuration_error(monkeypatch, url):
-    monkeypatch.setenv("TRACKFLOW_API_URL", url)
-    with pytest.raises(ConfigError, match="TRACKFLOW_API_URL"):
-        get_api_url()
+# --- Incidencias -----------------------------------------------------------------------------------------------
 
 
-def test_the_api_does_not_start_with_an_invalid_url(monkeypatch):
-    from app.main import app
-    from fastapi.testclient import TestClient
-
-    monkeypatch.setenv("TRACKFLOW_API_URL", "no-es-una-url")
-    with pytest.raises(ConfigError), TestClient(app):
-        pass
-
-
-def test_every_request_is_a_get_with_the_token_of_the_user():
-    requests = []
-
-    def handler(request):
-        requests.append(request)
-        return httpx2.Response(200, json=[] if request.url.path.endswith("s") else INCIDENT)
-
-    api = mock_api(handler)
-    lookup_incidents(IncidentQuery(incident_id=7), api, "token-de-ana")
-    lookup_incidents(IncidentQuery(status="open", branch="central"), api, "token-de-ana")
-    lookup_stock(StockQuery(sku="X"), api, "token-de-ana")
-    lookup_stock(StockQuery(product_id=3), api, "token-de-ana")
-    assert [(request.method, request.url.raw_path.decode()) for request in requests] == [
-        ("GET", "/api/incidents/7"),
-        ("GET", "/api/incidents?status=open&branch=central"),
-        ("GET", "/inventory/products"),
-        ("GET", "/inventory/products/3"),
-    ]
-    assert {request.headers["authorization"] for request in requests} == {"Bearer token-de-ana"}
-    assert all(not request.content for request in requests)
-
-
-def test_the_client_can_only_read():
-    assert [name for name in vars(OperationalApi) if not name.startswith("_")] == ["get"]
-
-
-def test_failures_are_logged_without_the_token_or_the_body(caplog):
-    lookup_incidents(IncidentQuery(incident_id=7), respond(500, {"detail": "dato interno"}), "token-secreto")
-    assert "/api/incidents/7: http_error" in caplog.text
-    assert "token-secreto" not in caplog.text and "dato interno" not in caplog.text
-
-
-# --- Tool de incidencias -----------------------------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(("api", "outcome"), FAULTS)
+@pytest.mark.parametrize(("mcp", "outcome"), FAULTS)
 @pytest.mark.parametrize("query", [IncidentQuery(incident_id=7), IncidentQuery(status="open")])
-def test_an_incident_failure_is_classified_and_has_no_data(api, outcome, query):
-    result = lookup_incidents(query, api, "t")
-    assert (result["outcome"], result["items"]) == (outcome, [])
+def test_an_incident_failure_is_classified_and_has_no_data(mcp, outcome, query):
+    result = one_incident(query, mcp)
+    assert (result["outcome"], result["total"], result["items"]) == (outcome, 0, [])
     assert outcome in FAILURES
     text = answers.render_result(result)
     assert text.startswith("No he podido confirmar") and "detalle interno" not in text
@@ -139,19 +71,27 @@ def test_an_incident_failure_is_classified_and_has_no_data(api, outcome, query):
 
 
 def test_an_incident_is_returned_without_its_free_text():
-    result = lookup_incidents(IncidentQuery(incident_id=7), respond(200, INCIDENT), "t")
-    assert (result["outcome"], result["http_status"], result["arguments"]) == ("success", 200, {"incident_id": 7})
+    result = one_incident(IncidentQuery(incident_id=7), answering(INCIDENT))
+    assert (result["outcome"], result["error_code"], result["arguments"]) == ("success", None, {"incident_id": 7})
     assert result["items"] == [{k: v for k, v in INCIDENT.items() if k not in ("title", "description")}]
 
 
 @pytest.mark.parametrize("change", [{"status": "cerrada"}, {"id": 8}, {"created_at": None}, {"branch": "madrid"}])
 def test_an_answer_that_breaks_the_contract_is_rejected(change):
-    result = lookup_incidents(IncidentQuery(incident_id=7), respond(200, {**INCIDENT, **change}), "t")
+    result = one_incident(IncidentQuery(incident_id=7), answering({**INCIDENT, **change}))
     assert result["outcome"] == "invalid_response"
 
 
-def test_a_list_that_ignores_the_filters_is_rejected():
-    result = lookup_incidents(IncidentQuery(status="open"), respond(200, [INCIDENT]), "t")
+@pytest.mark.parametrize(
+    "page",
+    [
+        {"total": 1, "incidents": [INCIDENT]},  # está en curso, no abierta: no se han aplicado los filtros
+        {"total": 3, "incidents": []},  # dice que hay tres y no trae ninguna
+        {"total": -1, "incidents": []},
+    ],
+)
+def test_a_list_that_does_not_answer_the_query_is_rejected(page):
+    result = one_incident(IncidentQuery(status="open"), answering(page))
     assert result["outcome"] == "invalid_response"
 
 
@@ -173,25 +113,25 @@ def _create(client, **changes):
     return res.json()["id"]
 
 
-def test_the_real_routes_answer_the_tool(client):
+def test_the_real_routes_answer_the_query(client):
     first, second = _create(client), _create(client, category="carrier_issue")
     client.patch(f"/api/incidents/{second}/status", json={"status": "in_progress"})
-    api = OperationalApi(client)
-    one = lookup_incidents(IncidentQuery(incident_id=second), api, None)
+    mcp = over_the_api(client).client()
+    one = one_incident(IncidentQuery(incident_id=second), mcp)
     assert (one["outcome"], one["items"][0]["status"]) == ("success", "in_progress")
-    assert [item["id"] for item in lookup_incidents(IncidentQuery(status="open"), api, None)["items"]] == [first]
-    missing = lookup_incidents(IncidentQuery(incident_id=482), api, None)
-    assert (missing["outcome"], missing["http_status"]) == ("not_found", 404)
+    assert [item["id"] for item in one_incident(IncidentQuery(status="open"), mcp)["items"]] == [first]
+    missing = one_incident(IncidentQuery(incident_id=482), mcp)
+    assert (missing["outcome"], missing["error_code"]) == ("not_found", "incident_not_found")
     assert answers.render_result(missing) == "No he encontrado ninguna incidencia con el número 482."
 
 
-def test_the_real_routes_reject_the_tool_without_a_token(anon_client):
-    result = lookup_incidents(IncidentQuery(incident_id=1), OperationalApi(anon_client), None)
-    assert (result["outcome"], result["http_status"]) == ("authentication_error", 401)
+def test_a_failure_of_permissions_says_so():
+    result = one_incident(IncidentQuery(incident_id=1), refusing("insufficient_scope: x"))
+    assert result["outcome"] == "authentication_error"
     assert "permisos de acceso al gestor de incidencias" in answers.render_result(result)
 
 
-# --- Tool de inventario ------------------------------------------------------------------------------------------------
+# --- Inventario ------------------------------------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -203,7 +143,7 @@ def stocked(client):
 
     with Session(get_engine()) as session:
         seed_inventory(session, "00000000-0000-4000-8000-000000000000")
-    return OperationalApi(client)
+    return over_the_api(client).client()
 
 
 def _skus(result):
@@ -211,7 +151,7 @@ def _skus(result):
 
 
 def test_stock_by_sku_is_per_warehouse_and_never_added(stocked):
-    result = lookup_stock(StockQuery(sku="clt snk w 42"), stocked, None)
+    result = one_stock(StockQuery(sku="clt snk w 42"), stocked)
     assert _skus(result) == ["CLT-SNK-W-42"]
     assert result["items"][0]["stock_by_warehouse"] == {"LA": 53, "ZGZ": 0}
     text = answers.render_result(result)
@@ -219,29 +159,29 @@ def test_stock_by_sku_is_per_warehouse_and_never_added(stocked):
 
 
 def test_stock_of_one_warehouse_only_shows_that_warehouse(stocked):
-    result = lookup_stock(StockQuery(product="zapatillas", warehouse="ZGZ"), stocked, None)
+    result = one_stock(StockQuery(product="zapatillas", warehouse="ZGZ"), stocked)
     assert _skus(result) == ["CLT-SNK-W-42-Z"]
     text = answers.render_result(result)
     assert "Zaragoza: **28 unidades**" in text and "Los Ángeles" not in text
 
 
 def test_a_product_without_stock_in_the_warehouse_says_zero(stocked):
-    result = lookup_stock(StockQuery(sku="TEC-EAR-001", warehouse="ZGZ"), stocked, None)
+    result = one_stock(StockQuery(sku="TEC-EAR-001", warehouse="ZGZ"), stocked)
     assert "Zaragoza: **0 unidades**" in answers.render_result(result)
 
 
 def test_product_by_id_and_unknown_products(stocked):
-    assert _skus(lookup_stock(StockQuery(product_id=3), stocked, None)) == ["TEC-EAR-001"]
+    assert _skus(one_stock(StockQuery(product_id=3), stocked)) == ["TEC-EAR-001"]
     for query in (StockQuery(product_id=999), StockQuery(sku="NO-EXISTE"), StockQuery(product="lavadora")):
-        result = lookup_stock(query, stocked, None)
+        result = one_stock(query, stocked)
         assert result["outcome"] == "not_found"
         assert answers.render_result(result) == "No he encontrado ese producto en el inventario."
 
 
-@pytest.mark.parametrize(("api", "outcome"), FAULTS)
+@pytest.mark.parametrize(("mcp", "outcome"), FAULTS)
 @pytest.mark.parametrize("query", [StockQuery(sku="CLT-SNK-W-42"), StockQuery(product_id=1)])
-def test_an_inventory_failure_is_classified_and_has_no_figures(api, outcome, query):
-    result = lookup_stock(query, api, "t")
+def test_an_inventory_failure_is_classified_and_has_no_figures(mcp, outcome, query):
+    result = one_stock(query, mcp)
     assert (result["outcome"], result["items"]) == (outcome, [])
     text = answers.render_result(result)
     assert text.startswith("No he podido confirmar el stock") and "unidades" not in text
@@ -416,23 +356,24 @@ def test_every_value_of_the_api_has_a_label():
     assert set(answers.BRANCH_LABELS) == set(Branch)
 
 
-def test_long_lists_are_counted_by_code_and_cut():
-    incidents = [{**INCIDENT, "id": n} for n in range(1, 9)]
-    result = lookup_incidents(IncidentQuery(status="in_progress"), respond(200, incidents), "t")
+def test_long_lists_are_counted_and_cut():
+    incidents = [{**INCIDENT, "id": n} for n in range(1, 6)]
+    result = one_incident(IncidentQuery(status="in_progress"), answering({"total": 8, "incidents": incidents}))
+    assert (result["total"], len(result["items"])) == (8, 5)
     text = answers.render_result(result)
     assert "Hay **8 incidencias** (estado: en curso)." in text and "Las 5 más recientes:" in text
     assert text.count("\n- ") == 5
 
 
 def test_an_empty_list_is_an_answer_not_an_error():
-    result = lookup_incidents(IncidentQuery(status="open"), respond(200, []), "t")
+    result = one_incident(IncidentQuery(status="open"), answering({"total": 0, "incidents": []}))
     assert answers.render_result(result) == "No hay ninguna incidencia registrada (estado: abierta)."
 
 
 def test_the_composed_answer_separates_the_sources():
     results = [
-        lookup_incidents(IncidentQuery(incident_id=7), respond(200, INCIDENT), "t"),
-        lookup_stock(StockQuery(sku="X"), failing(httpx2.ReadTimeout), "t"),
+        one_incident(IncidentQuery(incident_id=7), answering(INCIDENT)),
+        one_stock(StockQuery(sku="X"), broken(httpx.ReadTimeout, "initialize")),
     ]
     text = answers.compose(results, "Son 30 días.", None, truncated=True)
     titles = ["**Según el gestor de incidencias**", "**Según el inventario**", "**Según la documentación**"]
