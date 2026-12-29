@@ -1912,7 +1912,6 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
   `docs/screenshots/mcp-oauth-server/`; enlazadas en el README del servidor, §10, y explicadas en la PR #42. Revisadas: sin
   claves, y con el token de la API pixelado.
 - **Cierre (2026-12-29):** PR #42 fusionada (`20359f2`); el contenido de `main` es idéntico al de la rama validada.
-  Pendiente: ficha de Notion.
 
 ## Trabajo pendiente
 
@@ -2056,5 +2055,5 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
     Notion creada. Parte 2 fusionada (PR #40, `fdac5fe`), con su migración aplicada y su ficha. Pendiente, sin fecha:
     conversaciones, retención de traces y procedimientos de incidencias en la base de conocimiento
     (`docs/agent/langgraph-agent.md` §11).
-22. Servidor MCP con OAuth: PR #42 fusionada (`20359f2`). Pendiente: ficha de Notion, `mcpauth` estable cuando publique los
-    metadatos del recurso, y despliegue (decisión de infraestructura).
+22. Servidor MCP con OAuth: PR #42 fusionada (`20359f2`). Pendiente: `mcpauth` estable cuando publique los metadatos del
+    recurso, y despliegue (decisión de infraestructura).
