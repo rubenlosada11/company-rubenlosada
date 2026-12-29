@@ -20,8 +20,8 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from app.agent import nodes
-from app.agent.operational_api import OperationalApi
-from app.agent.state import AgentContext, AgentState
+from app.agent.mcp_client import McpTools
+from app.agent.state import AgentState
 
 Source = Literal["check_incidents", "check_stock", "retrieve_context", "compose_response"]
 
@@ -74,17 +74,17 @@ def route_after_documentation(state: AgentState) -> Literal["compose_response", 
 
 
 def build_graph(
-    rag: Any, router: nodes.Router, api: OperationalApi, checkpointer: BaseCheckpointSaver
+    rag: Any, router: nodes.Router, mcp: McpTools, checkpointer: BaseCheckpointSaver
 ) -> CompiledStateGraph:
     """Grafo compilado. `compile()` comprueba que todas las aristas llevan a nodos que existen."""
     try:
-        graph = StateGraph(AgentState, context_schema=AgentContext)
+        graph = StateGraph(AgentState)
         graph.add_node("receive_question", nodes.make_receive_question(rag))
         graph.add_node("handle_invalid_question", nodes.make_handle_invalid_question(rag))
         graph.add_node("select_sources", nodes.make_select_sources(rag, router))
         graph.add_node("ask_for_details", nodes.ask_for_details)
-        graph.add_node("check_incidents", nodes.make_check_incidents(api))
-        graph.add_node("check_stock", nodes.make_check_stock(api))
+        graph.add_node("check_incidents", nodes.make_check_incidents(mcp))
+        graph.add_node("check_stock", nodes.make_check_stock(mcp))
         graph.add_node("retrieve_context", nodes.make_retrieve_context(rag))
         graph.add_node("generate_response", nodes.make_generate_response(rag))
         graph.add_node("no_context_response", nodes.make_no_context_response(rag))

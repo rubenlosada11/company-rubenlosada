@@ -1,5 +1,5 @@
 {
-  "description": "Casos de evaluación del agente de soporte (LangGraph, Partes 1 y 2). scripts/record_agent_runs.py los ejecuta con el RAG real y con la API real sobre los datos semilla oficiales, y guarda sus traces en reference_runs.json; tests/pipelines/test_agent_evals.py los evalúa sin red. `evidence`: ruta GET que el script consulta aparte, sin el agente, para comparar. `fault`: fallo provocado en el acceso a los gestores.",
+  "description": "Casos de evaluación del agente de soporte (LangGraph). scripts/record_agent_runs.py los ejecuta con el RAG real y con el servidor MCP real delante de la API real, sobre los datos semilla oficiales, y guarda sus traces en reference_runs.json; tests/pipelines/test_agent_evals.py los evalúa sin red. `evidence`: ruta GET que el script consulta aparte, sin el agente, para comparar. `fault`: fallo provocado en el acceso al servidor MCP.",
   "cases": [
     {
       "id": "return-window",

@@ -3,22 +3,21 @@
 El grafo es el real; el módulo RAG, el doble de `test_agent.py`.
 """
 
-import httpx2
+import httpx
 import pytest
 from app.agent import service, trace_store
-from app.agent.operational_api import OperationalApi
 from app.main import app
 from app.routes import agent as agent_routes
 from fastapi.testclient import TestClient
 
+from tests.mcp_double import McpDouble, broken, over_the_api
 from tests.test_agent import CHUNK, DOCUMENTATION, INCIDENT_7, QUESTION, FakeRag, make_agent, plan
-from tests.test_agent_tools import failing
 
 
 @pytest.fixture
 def use_rag(monkeypatch):
-    def _use(rag, decision=DOCUMENTATION, api=None):
-        monkeypatch.setattr(service, "_agent", make_agent(rag, decision, api))
+    def _use(rag, decision=DOCUMENTATION, mcp=None):
+        monkeypatch.setattr(service, "_agent", make_agent(rag, decision, mcp))
         return rag
 
     return _use
@@ -46,20 +45,28 @@ def test_answer_comes_from_the_graph_and_its_trace_is_available(client, use_rag)
     assert CHUNK["text"] not in res.text and "score" not in res.text
 
 
-def test_the_tools_use_the_token_of_the_request(anon_client, client, use_rag):
-    """El agente llama a la API real con el token de la petición: el cliente que usa no tiene ninguno propio."""
+def test_the_status_of_an_incident_comes_from_the_mcp_server(client, use_rag):
     created = client.post(
         "/api/incidents",
         json={"title": "T", "description": "D", "category": "other", "origin": "internal", "branch": "central"},
     ).json()
-    use_rag(FakeRag(), plan(incidents=[{"incident_id": created["id"]}]), OperationalApi(anon_client))
+    use_rag(FakeRag(), plan(incidents=[{"incident_id": created["id"]}]), over_the_api(client).client())
     res = client.post("/agent/query", json={"question": "¿Cómo va?"})
     assert (res.status_code, res.json()["status"]) == (200, "answered")
     assert f"La incidencia {created['id']} está **abierta**." in res.json()["answer"]
 
 
+def test_the_token_of_the_request_never_reaches_the_mcp_server(client, use_rag):
+    """La especificación de MCP prohíbe reenviar el token recibido: el agente se identifica con el suyo."""
+    double = McpDouble({"get_incident": lambda arguments: {}})
+    use_rag(FakeRag(), INCIDENT_7, double.client())
+    client.post("/agent/query", json={"question": "¿Cómo va la 7?"})
+    own = client.headers["authorization"]
+    assert double.calls and own not in {request.headers["authorization"] for request in double.requests}
+
+
 def test_a_source_that_is_down_is_a_200_that_says_so(client, use_rag):
-    use_rag(FakeRag(), INCIDENT_7, failing(httpx2.ConnectError))
+    use_rag(FakeRag(), INCIDENT_7, broken(httpx.ConnectError))
     res = client.post("/agent/query", json={"question": "¿Cómo va la 7?"})
     assert (res.status_code, res.json()["status"]) == (200, "unavailable")
     assert res.json()["answer"].startswith("No he podido confirmar el estado de la incidencia 7")

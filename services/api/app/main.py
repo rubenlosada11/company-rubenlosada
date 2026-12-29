@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app.agent.operational_api import get_api_url
+from app.agent.mcp_client import McpSettings
 from app.agent.service import init_agent
 from app.errors import UnexpectedErrorMiddleware, unexpected_error, validation_error
 from app.routes import (
@@ -58,8 +58,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         check_auth_config()
         # Igual con el email: clave de Resend sin remitente → error al arrancar, no en cada envío.
         check_email_config()
-        # Y con la URL a la que el agente envía el token de quien pregunta.
-        get_api_url()
+        # Y con la conexión del agente al servidor MCP, si está a medias o su URL no es válida.
+        McpSettings.from_env()
     except ConfigError as error:
         # El servidor imprime además la traza del arranque fallido: esta línea deja el motivo a la vista.
         trackflow_logger.error("La API no puede arrancar: %s", error)

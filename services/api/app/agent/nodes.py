@@ -2,8 +2,7 @@
 
 `rag` es el módulo `data.pipelines.rag`: los nodos llaman a sus `retrieve()` y `generate_answer()` por separado y nunca
 a `query()`, que volvería a recuperar. Se pasa como argumento porque se importa en diferido (`app/rag_pipeline.py`) y
-para poder sustituirlo en los tests. Lo mismo con el router (`routing.py`) y el cliente de los gestores
-(`operational_api.py`).
+para poder sustituirlo en los tests. Lo mismo con el router (`routing.py`) y el cliente MCP (`mcp_client.py`).
 
 Un fallo de un gestor no es un error del grafo: queda en `tool_results` y `compose_response` lo explica. Un fallo
 previsto del RAG (`RagError`) o del router se convierte en un código en `error` y el grafo termina de forma controlada.
@@ -14,14 +13,12 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from langgraph.runtime import Runtime
-
 from app.agent import answers
 from app.agent.incidents_tool import IncidentQuery, lookup_incidents
 from app.agent.inventory_tool import StockQuery, lookup_stock
-from app.agent.operational_api import OperationalApi
+from app.agent.mcp_client import McpTools
 from app.agent.routing import Plan, RoutingError
-from app.agent.state import AgentContext, AgentState, ErrorCode
+from app.agent.state import AgentState, ErrorCode
 
 logger = logging.getLogger("trackflow.agent")
 
@@ -81,20 +78,18 @@ def ask_for_details(state: AgentState) -> AgentState:
     return {"response": answers.MISSING_DATA[state["plan"]["missing"]]}
 
 
-def make_check_incidents(api: OperationalApi) -> Node:
-    def check_incidents(state: AgentState, runtime: Runtime[AgentContext]) -> AgentState:
+def make_check_incidents(mcp: McpTools) -> Node:
+    def check_incidents(state: AgentState) -> AgentState:
         queries = [IncidentQuery.model_validate(arguments) for arguments in state["plan"]["incidents"]]
-        results = [lookup_incidents(query, api, runtime.context.access_token) for query in queries]
-        return {"tool_results": state["tool_results"] + results}
+        return {"tool_results": state["tool_results"] + lookup_incidents(queries, mcp)}
 
     return check_incidents
 
 
-def make_check_stock(api: OperationalApi) -> Node:
-    def check_stock(state: AgentState, runtime: Runtime[AgentContext]) -> AgentState:
+def make_check_stock(mcp: McpTools) -> Node:
+    def check_stock(state: AgentState) -> AgentState:
         queries = [StockQuery.model_validate(arguments) for arguments in state["plan"]["inventory"]]
-        results = [lookup_stock(query, api, runtime.context.access_token) for query in queries]
-        return {"tool_results": state["tool_results"] + results}
+        return {"tool_results": state["tool_results"] + lookup_stock(queries, mcp)}
 
     return check_stock
 

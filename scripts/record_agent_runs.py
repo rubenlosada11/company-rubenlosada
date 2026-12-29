@@ -4,9 +4,10 @@ Ejecuta cada caso de `data/eval/agent/cases.json` con el agente real (Qdrant, em
 trace **de la base** donde ha quedado guardado, lo evalúa y, solo si todos superan los evals, los escribe en
 `data/eval/agent/reference_runs.json`. Después, `tests/pipelines/test_agent_evals.py` los evalúa sin red.
 
-Las tools consultan por HTTP una instancia **real** de la API que arranca este script en un puerto libre, con bases
-temporales y los datos semilla oficiales (`scripts/seed_incidents.py` y `app/seed_inventory.py`). Así cualquiera obtiene
-los mismos registros y no se tocan las bases ni los usuarios del desarrollador, aunque el `.env` apunte a Supabase.
+El agente consulta los gestores por el servidor MCP **real** (`mcps/trackflow-mcp`), que este script arranca en otro
+proceso delante de la API **real** con datos temporales (`scripts/temporary_api.py`). Lo único simulado es el emisor OAuth.
+Así cualquiera obtiene los mismos registros y no se tocan las bases ni los usuarios del desarrollador, aunque el `.env`
+apunte a Supabase.
 
 El gateway admite 40 peticiones por minuto: si se lanza a la vez que otra evaluación, las esperas quedan en los traces.
 
@@ -20,15 +21,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import secrets
 import socket
+import subprocess
 import sys
-import tempfile
-import threading
-import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
@@ -38,65 +37,46 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-
-def isolate(folder: Path) -> None:
-    """Bases y clave temporales. Antes de importar `app`: algunas se leen al importar."""
-    os.environ.update(
-        AUTH_DB_PATH=str(folder / "auth.json"),
-        INCIDENTS_DB_PATH=str(folder / "incidents.json"),
-        SUPPLIERS_DB_PATH=str(folder / "suppliers.json"),
-        DATABASE_URL=f"sqlite:///{(folder / 'inventory.db').as_posix()}",
-        SECRET_KEY=secrets.token_urlsafe(48),
-        RESEND_API_KEY="",
-    )
-
-
-def seed_data() -> str:
-    """Datos semilla oficiales y un usuario. Devuelve su token."""
-    from app.auth_models import Role, UserCreate
-    from app.database import get_engine, incidents_table
-    from app.security import create_access_token
-    from app.seed_inventory import seed_inventory
-    from app.services.users import create_user
-    from sqlmodel import Session
-
-    from scripts import seed_incidents
-
-    user, _ = create_user(UserCreate(email="evals@trackflow.test", password=secrets.token_urlsafe(16)), role=Role.USER)
-    with incidents_table() as table:
-        seed_incidents.seed(table, seed_incidents.leer_csv(seed_incidents.CSV_POR_DEFECTO))
-    with Session(get_engine()) as session:
-        seed_inventory(session, user.id)
-    return create_access_token(user.id)[0]
+from scripts.temporary_api import isolated_environment, running_api, seed_data
 
 
 @contextmanager
-def running_api() -> Iterator[str]:
-    """La API completa con uvicorn, en un hilo y un puerto libre."""
-    import uvicorn
-    from app.main import app
-
-    listener = socket.create_server(("127.0.0.1", 0))
-    server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
-    thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
-    thread.start()
+def running_mcp_server(api_url: str, account: dict[str, str]) -> Iterator[dict[str, str]]:
+    """Servidor MCP real, en su propio entorno Python. Devuelve la conexión del agente."""
+    folder = REPO_ROOT / "mcps" / "trackflow-mcp"
+    env = {name: value for name, value in os.environ.items() if name != "VIRTUAL_ENV"}
+    env |= {
+        "TRACKFLOW_API_URL": api_url,
+        "TRACKFLOW_API_EMAIL": account["email"],
+        "TRACKFLOW_API_PASSWORD": account["password"],
+    }
+    process = subprocess.Popen(
+        ["uv", "run", "--project", str(folder), "python", "-m", "tests.support.stack"],
+        cwd=folder,
+        env=env,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+    )
     try:
-        deadline = time.monotonic() + 60
-        while not server.started:
-            if not thread.is_alive() or time.monotonic() > deadline:
-                raise RuntimeError("La API no ha arrancado")
-            time.sleep(0.05)
-        yield f"http://127.0.0.1:{listener.getsockname()[1]}"
+        line = process.stdout.readline()
+        if not line:
+            raise RuntimeError("El servidor MCP no ha arrancado (mira su salida de error)")
+        yield json.loads(line)
     finally:
-        server.should_exit = True
-        thread.join(timeout=10)
+        process.stdin.close()  # el servidor se cierra solo
+        try:
+            process.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            process.kill()
 
 
 @contextmanager
 def faulty_url(fault: str) -> Iterator[str]:
     """Dirección con un fallo de red real: nadie escucha (`connection_error`) o nadie contesta (`timeout`)."""
     with socket.create_server(("127.0.0.1", 0)) as listener:
-        url = f"http://127.0.0.1:{listener.getsockname()[1]}"
+        url = f"http://127.0.0.1:{listener.getsockname()[1]}/mcp"
         if fault == "timeout":
             yield url  # acepta la conexión, pero no responde
             return
@@ -107,21 +87,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Graba y evalúa las corridas de referencia del agente.")
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args(argv)
-    # `ignore_cleanup_errors`: en Windows, SQLite puede tardar en soltar el fichero.
-    with tempfile.TemporaryDirectory(prefix="trackflow-evals-", ignore_cleanup_errors=True) as folder:
-        isolate(Path(folder))
-        try:
-            return record(args.output)
-        finally:
-            from app.database import dispose_engine
-
-            dispose_engine()
+    with isolated_environment():
+        return record(args.output)
 
 
 def record(output: Path | None) -> int:
     # Importaciones aquí: después de aislar el entorno y de añadir la raíz a sys.path.
     import httpx2
-    from app.agent.operational_api import TIMEOUT_SECONDS, OperationalApi
+    from app.agent.mcp_client import McpSettings, McpTools
     from app.agent.service import SupportAgent
     from app.agent.trace_store import get_trace
 
@@ -130,25 +103,34 @@ def record(output: Path | None) -> int:
     from data.process.rag import load_corpus
 
     documents = {document.source_document: document.text for document in load_corpus().documents}
-    token = seed_data()
+    account = seed_data()
     failed = False
 
-    def run_case(case: dict[str, Any], url: str) -> dict[str, Any]:
+    def run_case(case: dict[str, Any], url: str, settings: McpSettings) -> dict[str, Any]:
         evidence = None
         if case.get("evidence"):
-            response = httpx2.get(url + case["evidence"], headers={"Authorization": f"Bearer {token}"}, timeout=10)
+            headers = {"Authorization": f"Bearer {account['token']}"}
+            response = httpx2.get(url + case["evidence"], headers=headers, timeout=10)
             response.raise_for_status()
             # Sin texto libre: el fichero se versiona.
             evidence = {key: value for key, value in response.json().items() if key not in ("title", "description")}
-        with faulty_url(case["fault"]) if case.get("fault") else nullcontext(url) as target:
-            client = httpx2.Client(base_url=target, timeout=TIMEOUT_SECONDS, trust_env=False)
-            run = SupportAgent(rag, api=OperationalApi(client)).ask(case["question"], token)
+        if case.get("fault"):
+            with faulty_url(case["fault"]) as target:
+                run = SupportAgent(rag, mcp=McpTools(replace(settings, url=target))).ask(case["question"])
+        else:
+            run = SupportAgent(rag, mcp=McpTools(settings)).ask(case["question"])
         trace = get_trace(run.trace_id) if run.trace_stored else None
         return {"case_id": case["id"], "evidence": evidence, "trace": trace}
 
     cases = load_cases()
-    with running_api() as url, ThreadPoolExecutor(4) as pool:
-        runs = list(pool.map(lambda case: run_case(case, url), cases))
+    with running_api() as url, running_mcp_server(url, account) as connection, ThreadPoolExecutor(4) as pool:
+        settings = McpSettings(
+            url=connection["TRACKFLOW_MCP_URL"],
+            token_url=connection["MCP_OAUTH_TOKEN_URL"],
+            client_id=connection["MCP_CLIENT_ID"],
+            client_secret=connection["MCP_CLIENT_SECRET"],
+        )
+        runs = list(pool.map(lambda case: run_case(case, url, settings), cases))
     for case, run in zip(cases, runs, strict=True):
         trace = run["trace"]
         problems = (

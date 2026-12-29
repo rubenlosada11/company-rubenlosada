@@ -1,8 +1,8 @@
 """Redacción de los datos operativos y composición de la respuesta final.
 
 Los datos de incidencias y stock los redacta este código, no el modelo: la respuesta solo puede contener lo que ha
-devuelto la fuente, y esos datos no salen hacia el gateway del LLM (salvo la
-categoría de la incidencia, que `documentation_question` añade a la búsqueda documental).
+devuelto la fuente, y esos datos no salen hacia el gateway del LLM (salvo la categoría de la incidencia, que
+`documentation_question` añade a la búsqueda documental).
 """
 
 from collections.abc import Mapping, Sequence
@@ -11,8 +11,8 @@ from typing import Any
 
 from analisis_incidencias import gestor
 
-from app.agent.operational_api import Outcome
-from app.agent.tools import MAX_QUERIES, ToolName, ToolResult
+from app.agent.mcp_client import Outcome
+from app.agent.tools import MAX_LISTED, MAX_QUERIES, ToolName, ToolResult
 
 # Mismas etiquetas que el backoffice (uis/backoffice/lib/data/incidents.ts).
 STATUS_LABELS = {"open": "abierta", "in_progress": "en curso", "resolved": "resuelta", "discarded": "descartada"}
@@ -31,8 +31,6 @@ ORIGIN_LABELS = {"customer": "Cliente", "branch": "Sede", "internal": "Interno"}
 BRANCH_LABELS = gestor.SEDES
 WAREHOUSE_LABELS = {"LA": "Los Ángeles", "ZGZ": "Zaragoza"}
 
-MAX_LISTED = 5
-
 ASK_INCIDENT = "Para consultar el gestor de incidencias necesito el número de la incidencia. ¿Cuál es?"
 ASK_PRODUCT = "Para consultar el inventario necesito el código de SKU o el nombre del producto. ¿Cuál es?"
 MISSING_DATA = {"incident_id": ASK_INCIDENT, "product": ASK_PRODUCT}
@@ -47,6 +45,7 @@ _FAILURE_REASONS: dict[Outcome, str] = {
     "connection_error": "no está respondiendo",
     "http_error": "ha devuelto un error",
     "invalid_response": "ha devuelto datos que no son válidos",
+    "not_configured": "no está conectado en este servidor",
 }
 
 
@@ -92,17 +91,17 @@ def _incident_list(result: ToolResult) -> str:
     }
     filters = [f"{labels[field][0]}: {labels[field][1][value]}" for field, value in result["arguments"].items()]
     scope = f" ({'; '.join(filters)})" if filters else " en total"
-    items = result["items"]
-    if not items:
+    total = result["total"]
+    if not total:
         return f"No hay ninguna incidencia registrada{scope}."
-    noun = "1 incidencia" if len(items) == 1 else f"{len(items)} incidencias"
+    noun = "1 incidencia" if total == 1 else f"{total} incidencias"
     lines = [f"Hay **{noun}**{scope}."]
-    if len(items) > MAX_LISTED:
+    if total > MAX_LISTED:
         lines.append(f"Las {MAX_LISTED} más recientes:")
     lines += [
         f"- {item['id']}: {STATUS_LABELS[item['status']]}, {CATEGORY_LABELS[item['category']]}, "
         f"{BRANCH_LABELS[item['branch']]}, registrada el {_date(item['created_at'])}"
-        for item in items[:MAX_LISTED]
+        for item in result["items"][:MAX_LISTED]
     ]
     return "\n".join(lines)
 

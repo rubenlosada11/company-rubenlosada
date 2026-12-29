@@ -40,7 +40,8 @@ This folder holds **cross-cutting documentation** for the monorepo: architecture
   semantic chunking, 4Geeks models, Qdrant, similarity threshold, Recall@3, `POST /knowledge/query`, the `/conocimiento`
   backoffice page, tests and configuration.
 - [`agent/langgraph-agent.md`](./agent/langgraph-agent.md) — LangGraph support agent (in Spanish): graph, routing between the RAG
-  and the read-only incident and inventory tools, contracts, timeout and fallback, traces (`agent_traces`),
+  and the read-only incident and inventory tools (through the [MCP server](../mcps/trackflow-mcp/README.md)), contracts,
+  timeout and fallback, traces (`agent_traces`),
   `POST /agent/query`, evals, configuration and limitations.
 - [`telemetry/nightly-export.md`](./telemetry/nightly-export.md) — nightly telemetry process (DEV-53, in Spanish):
   standalone script that exports the day to CSV and runs the pipeline in a subprocess, `job_runs` table (state

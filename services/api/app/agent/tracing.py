@@ -14,11 +14,12 @@ from collections.abc import Collection, Mapping
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from app.agent.operational_api import FAILURES
+from app.agent.mcp_client import FAILURES
 from app.agent.state import AgentState
 
 # 2 (Parte 2): añade `decision` y `tools`, y los estados `partial`, `not_found`, `unavailable` y `needs_details`.
-SCHEMA_VERSION = 2
+# 3 (servidor MCP): en `tools`, `error_code` sustituye a `http_status`.
+SCHEMA_VERSION = 3
 
 RunStatus = Literal[
     "answered",  # todo lo que pedía la pregunta tiene respuesta
@@ -90,9 +91,9 @@ def _tool_summary(step: int, result: Mapping[str, Any]) -> dict[str, Any]:
         "tool": result["tool"],
         "arguments": {name: value for name, value in result["arguments"].items() if name in SAFE_ARGUMENTS},
         "outcome": result["outcome"],
-        "http_status": result["http_status"],
+        "error_code": result["error_code"],
         "duration_ms": result["duration_ms"],
-        "items": len(result["items"]),
+        "items": result["total"],
     }
 
 

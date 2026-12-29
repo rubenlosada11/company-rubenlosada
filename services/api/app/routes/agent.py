@@ -1,8 +1,8 @@
 """Agente de soporte con LangGraph: `POST /agent/query`. Diseño: `docs/agent/langgraph-agent.md`.
 
 El router solo valida el contrato HTTP, ejecuta el grafo compilado (`app/agent/service.py`) y traduce su resultado a
-HTTP. No recupera ni genera. El token de la petición se reenvía a los gestores: el agente consulta con los permisos de
-quien pregunta. `POST /knowledge/query` sigue funcionando igual para el backoffice.
+HTTP. No recupera ni genera. El token de la petición solo autoriza a preguntar: los gestores los consulta el agente con su
+propia identidad, a través del servidor MCP. `POST /knowledge/query` sigue funcionando igual para el backoffice.
 """
 
 from typing import Annotated, Literal
@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.agent.service import AgentUnavailable, get_agent
-from app.dependencies import get_current_user, oauth2_scheme
+from app.dependencies import get_current_user
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 
@@ -59,7 +59,7 @@ class AgentAnswer(BaseModel):
     description=(
         "Ejecuta el grafo de LangGraph: valida la pregunta, decide qué fuentes necesita (documentación interna, gestor de "
         "incidencias, inventario o varias), las consulta y responde, o dice qué no ha podido confirmar. Los gestores se "
-        "consultan solo en lectura y con los permisos de quien pregunta. Cada ejecución guarda un trace."
+        "consultan solo en lectura, a través del servidor MCP de TrackFlow. Cada ejecución guarda un trace."
     ),
     responses={
         401: {"description": "Sin token o token no válido"},
@@ -67,9 +67,9 @@ class AgentAnswer(BaseModel):
         503: {"description": "Base de conocimiento, modelo o configuración no disponibles"},
     },
 )
-def agent_query(body: AgentQuery, token: Annotated[str, Depends(oauth2_scheme)]) -> AgentAnswer:
+def agent_query(body: AgentQuery) -> AgentAnswer:
     try:
-        run = get_agent().ask(body.question, access_token=token)
+        run = get_agent().ask(body.question)
     except AgentUnavailable:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=AGENT_UNAVAILABLE) from None
     if run.status == "invalid_question":

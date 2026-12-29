@@ -18,7 +18,7 @@ pytest.importorskip("qdrant_client", reason=_REASON)
 pytest.importorskip("langgraph", reason=_REASON)
 
 from app.agent.graph import build_graph
-from app.agent.operational_api import OperationalApi
+from app.agent.mcp_client import McpTools
 from app.agent.routing import SourceRouter
 from app.agent.tracing import SCHEMA_VERSION
 from langgraph.checkpoint.memory import InMemorySaver
@@ -45,7 +45,7 @@ def test_every_case_has_a_trace_of_its_own_question_in_the_current_format():
 
 def test_reference_runs_only_use_nodes_of_the_current_graph():
     """Si el grafo cambia de nodos, las corridas quedan obsoletas y hay que volver a grabarlas."""
-    current = set(build_graph(rag, SourceRouter(rag), OperationalApi(), InMemorySaver()).get_graph().nodes)
+    current = set(build_graph(rag, SourceRouter(rag), McpTools(None), InMemorySaver()).get_graph().nodes)
     assert {node["node"] for trace in TRACES.values() for node in trace["nodes"]} <= current
 
 

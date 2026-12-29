@@ -1,20 +1,19 @@
-"""Tool del inventario: `GET /inventory/products` y `GET /inventory/products/{id}` (solo lectura).
+"""Consulta del inventario con las tools MCP `get_inventory_product` y `list_inventory_products` (solo lectura).
 
 Contexto: `CONTEXT-gestor-inventario.es.md`. El stock es por SKU y por almacén (regla 6): las cifras de Los Ángeles y
-Zaragoza nunca se suman. La API no busca por código ni por nombre: se filtra aquí el listado completo.
+Zaragoza nunca se suman. La fuente no busca por código ni por nombre: se filtra aquí el listado completo.
 """
 
 import re
 import unicodedata
+from collections.abc import Sequence
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.agent.operational_api import OperationalApi
+from app.agent.mcp_client import McpResponse, McpTools
 from app.agent.tools import ToolResult, tool_result
 from app.inventory_schemas import SKURead, Warehouse
-
-PATH = "/inventory/products"
 
 
 class StockQuery(BaseModel):
@@ -28,8 +27,10 @@ class StockQuery(BaseModel):
     warehouse: Warehouse | None = None
 
 
-# Salida: el mismo esquema con el que responde la API (`current_stock` y `stock_by_warehouse`, calculados).
-_products = TypeAdapter(list[SKURead])
+class ProductPage(BaseModel):
+    """Salida: el mismo esquema con el que responde la API (`current_stock` y `stock_by_warehouse`, calculados)."""
+
+    products: list[SKURead]
 
 
 def normalize_code(code: str) -> str:
@@ -72,18 +73,25 @@ def _select(items: list[dict[str, Any]], query: StockQuery) -> list[dict[str, An
     return items
 
 
-def lookup_stock(query: StockQuery, api: OperationalApi, token: str | None) -> ToolResult:
-    arguments = query.model_dump(mode="json", exclude_none=True)
+def lookup_stock(queries: Sequence[StockQuery], mcp: McpTools) -> list[ToolResult]:
+    responses = mcp.call([_tool_call(query) for query in queries])
+    return [_result(query, response) for query, response in zip(queries, responses, strict=True)]
+
+
+def _tool_call(query: StockQuery) -> tuple[str, dict[str, Any]]:
     if query.product_id is not None:
-        response = api.get(f"{PATH}/{query.product_id}", token, resource_id=query.product_id)
-        payload = [response.body]
-    else:
-        response = api.get(PATH, token)
-        payload = response.body
+        return "get_inventory_product", {"sku_id": query.product_id}
+    # Sin filtrar por almacén: la tool solo mira en cuál está registrado, y `_select` también dónde hay unidades.
+    return "list_inventory_products", {}
+
+
+def _result(query: StockQuery, response: McpResponse) -> ToolResult:
+    arguments = query.model_dump(mode="json", exclude_none=True)
     if response.outcome != "success":
         return tool_result("inventory", arguments, response)
     try:
-        items = [item.model_dump(mode="json") for item in _products.validate_python(payload)]
+        payload = {"products": [response.data]} if query.product_id is not None else response.data
+        items = [item.model_dump(mode="json") for item in ProductPage.model_validate(payload).products]
     except ValidationError:
         return tool_result("inventory", arguments, response, outcome="invalid_response")
     if query.product_id is not None:

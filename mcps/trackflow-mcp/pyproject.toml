@@ -1,0 +1,42 @@
+# Servidor MCP de TrackFlow (README.md). Proyecto uv propio, como cada app del monorepo: además de ser un servicio
+# independiente, FastMCP 4 usa `mcp` 2.x y el cliente del agente (`langchain-mcp-adapters`, en services/api) exige
+# `mcp` 1.x, así que no pueden compartir entorno.
+[project]
+name = "trackflow-mcp"
+version = "0.1.0"
+description = "Servidor MCP de TrackFlow: incidencias e inventario (solo lectura) por Streamable HTTP, protegido con OAuth 2.1 (mcpauth)."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "analisis-incidencias",
+    "fastmcp>=4.2.11",
+    "httpx2>=2.18.4",
+    "mcpauth==0.2.0b1",
+    "pyjwt[crypto]>=2.15.1",
+    "starlette>=1.11.2",
+    "uvicorn>=0.58.0",
+]
+
+[project.scripts]
+# `uv run --env-file .env trackflow-mcp`
+trackflow-mcp = "trackflow_mcp.server:main"
+
+[build-system]
+requires = ["uv_build>=0.12.19,<0.13"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "trackflow_mcp"
+module-root = ""
+
+[tool.uv.sources]
+# Valores, etiquetas y transiciones de las incidencias: los mismos que usa la API.
+analisis-incidencias = { path = "../../packages/analisis-incidencias", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
