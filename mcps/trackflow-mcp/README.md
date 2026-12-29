@@ -355,7 +355,19 @@ Inspector 2.21.0:
 | Agente: «¿Qué servicios ofrece TrackFlow?» | Responde con el RAG, sin ninguna tool |
 | Agente: «Consulta el estado de la incidencia 96.» | **resuelta**, la creada desde el Inspector |
 
-No demuestran el comportamiento con mucha carga, con otro proveedor OAuth ni en producción.
+El 2026-12-29 se repitieron las principales en local, sin la dirección pública. Capturas en
+[`docs/screenshots/mcp-oauth-server/`](../../docs/screenshots/mcp-oauth-server/): las
+[6 tools](../../docs/screenshots/mcp-oauth-server/01-tools.png), una
+[consulta](../../docs/screenshots/mcp-oauth-server/02-consultar-incidencia.png), un
+[alta](../../docs/screenshots/mcp-oauth-server/03-crear-incidencia.png), un
+[cambio de estado](../../docs/screenshots/mcp-oauth-server/04-cambiar-estado.png), el inventario
+[por SKU](../../docs/screenshots/mcp-oauth-server/05-inventario.png) y
+[por almacén](../../docs/screenshots/mcp-oauth-server/06-inventario-completo.png), el
+[permiso insuficiente](../../docs/screenshots/mcp-oauth-server/07-permiso-insuficiente.png), el
+[agente](../../docs/screenshots/mcp-oauth-server/08-agente.png) y los
+[tests](../../docs/screenshots/mcp-oauth-server/09-tests.png).
+
+Estas pruebas no demuestran el comportamiento con mucha carga, con otro proveedor OAuth ni en producción.
 
 ## 11. Limitaciones
 

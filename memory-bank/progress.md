@@ -1908,7 +1908,10 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
 - **Encontrado al probar:** uvicorn cerraba a los 5 s las conexiones inactivas y el Inspector fallaba detrás del túnel (ahora
   75 s); el 403 de `mcpauth` no decía qué scope faltaba; los túneles rápidos de Cloudflare no publicaron el nombre en cinco
   intentos y se usó `localhost.run`.
-- **Pendiente:** revisión y fusión de la PR; ficha de Notion.
+- **Capturas (2026-12-29):** 9, tomadas por el desarrollador en local con datos semilla, en
+  `docs/screenshots/mcp-oauth-server/`; enlazadas en el README del servidor, §10, y explicadas en la PR #42. Revisadas: sin
+  claves, y con el token de la API pixelado.
+- **Pendiente:** fusión de la PR #42; ficha de Notion.
 
 ## Trabajo pendiente
 
