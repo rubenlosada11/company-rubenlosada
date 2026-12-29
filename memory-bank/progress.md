@@ -6,12 +6,12 @@
 
 ## Estado actual (resumen)
 
-- **Rama de trabajo:** `feature/mcp-oauth-tools`, con la PR hacia `main` pendiente de revisión del desarrollador. Último
-  trabajo fusionado: PR #41 (`main` @ `7640bb8`).
+- **Rama de trabajo:** ninguna abierta; último trabajo fusionado, PR #42 (`main` @ `20359f2`).
 - **Servidor MCP con OAuth** (práctica sin número de hito): [`mcps/trackflow-mcp/`](../mcps/trackflow-mcp/README.md) expone
   el gestor de incidencias (consultar, registrar, cambiar de estado) y el inventario (solo lectura) con FastMCP, Streamable
   HTTP y tokens validados con MCP Auth. El agente de soporte deja de llamar a la API y es un cliente MCP con identidad
-  propia y permisos de lectura. Sin cambios en las APIs de negocio, en Docker ni en la base de datos.
+  propia y permisos de lectura. Sin cambios en las APIs de negocio, en Docker ni en la base de datos. **PR #42 fusionada**
+  (`20359f2`, 2026-12-29).
 - **Agente de soporte con LangGraph — Parte 2, herramientas externas** (práctica sin número de hito): el agente decide si
   la pregunta necesita el RAG, el gestor de incidencias, el inventario o varios (*tool calling* del modelo de generación) y
   consulta los gestores reales por HTTP, solo con `GET`, 5 s de timeout y el token de quien pregunta. Si una fuente falla o
@@ -1911,14 +1911,16 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
 - **Capturas (2026-12-29):** 9, tomadas por el desarrollador en local con datos semilla, en
   `docs/screenshots/mcp-oauth-server/`; enlazadas en el README del servidor, §10, y explicadas en la PR #42. Revisadas: sin
   claves, y con el token de la API pixelado.
-- **Pendiente:** fusión de la PR #42; ficha de Notion.
+- **Cierre (2026-12-29):** PR #42 fusionada (`20359f2`); el contenido de `main` es idéntico al de la rama validada.
+  Pendiente: ficha de Notion.
 
 ## Trabajo pendiente
 
 **Manual del desarrollador (no se puede automatizar ni simular)**
 
-- Servidor MCP: crear la cuenta de servicio y rellenar los `.env` (README del servidor, §2). Hasta entonces, el agente
-  responde con la documentación y dice que las incidencias y el inventario no están conectados.
+- Servidor MCP: crear la cuenta de servicio definitiva y ponerla en `mcps/trackflow-mcp/.env` (README del servidor, §2). En
+  las pruebas se usó la de `scripts/temporary_api.py`, que desaparece al cerrarla. Hasta entonces, el agente responde con la
+  documentación, pero no puede consultar las incidencias ni el inventario.
 - DEV-53: instalar el `cron` (`docs/telemetry/nightly-export.md` §10) cuando el backend se despliegue.
 
 - Opcional: rehacer la captura del website (`uis/website/screenshots/screenshot website.png`), que se hizo con 4
@@ -2054,5 +2056,5 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
     Notion creada. Parte 2 fusionada (PR #40, `fdac5fe`), con su migración aplicada y su ficha. Pendiente, sin fecha:
     conversaciones, retención de traces y procedimientos de incidencias en la base de conocimiento
     (`docs/agent/langgraph-agent.md` §11).
-22. Servidor MCP con OAuth: PR pendiente de revisión. Después: ficha de Notion, `mcpauth` estable cuando publique los
+22. Servidor MCP con OAuth: PR #42 fusionada (`20359f2`). Pendiente: ficha de Notion, `mcpauth` estable cuando publique los
     metadatos del recurso, y despliegue (decisión de infraestructura).
