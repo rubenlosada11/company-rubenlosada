@@ -24,7 +24,10 @@ This folder is for **evaluation and validation**: evaluation datasets, golden se
   questions and results (`scripts/evaluate_agent_routing.py`). Agent memory:
   [`memory_cases.json`](./agent/memory_cases.json) and [`memory_eval.json`](./agent/memory_eval.json), proposals and decisions
   (`scripts/evaluate_agent_memory.py`), and [`memory_evidence.json`](./agent/memory_evidence.json), full cycles over HTTP
-  (`scripts/record_agent_memory.py`).
+  (`scripts/record_agent_memory.py`). Agent guardrails: [`guardrail_cases.json`](./agent/guardrail_cases.json) and
+  [`guardrail_eval.json`](./agent/guardrail_eval.json), what is refused or let through and whether the model obeys a poisoned
+  document (`scripts/evaluate_agent_guardrails.py`), and [`guardrail_unseen.json`](./agent/guardrail_unseen.json), two samples of
+  new messages measured only once.
 
 - `sales_forecast/` — sales forecasting model results (`scripts/train_sales_forecast.py`): `metrics.json`,
   `predictions.csv`, `cv_results.csv` and `figures/`. Committed on purpose: they are the experiment's deliverable, small

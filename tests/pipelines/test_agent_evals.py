@@ -18,6 +18,8 @@ pytest.importorskip("qdrant_client", reason=_REASON)
 pytest.importorskip("langgraph", reason=_REASON)
 
 from app.agent.graph import build_graph
+from app.agent.guardrails.messages import REDIRECT
+from app.agent.guardrails.nodes import AgentGuard
 from app.agent.mcp_client import McpTools
 from app.agent.memory.nodes import AgentMemory
 from app.agent.memory.sql_store import SqlMemoryStore
@@ -48,7 +50,8 @@ def test_every_case_has_a_trace_of_its_own_question_in_the_current_format():
 def test_reference_runs_only_use_nodes_of_the_current_graph():
     """Si el grafo cambia de nodos, las corridas quedan obsoletas y hay que volver a grabarlas."""
     memory = AgentMemory.with_model(rag, SqlMemoryStore())
-    current = set(build_graph(rag, SourceRouter(rag), McpTools(None), InMemorySaver(), memory).get_graph().nodes)
+    graph = build_graph(rag, SourceRouter(rag), McpTools(None), InMemorySaver(), memory, AgentGuard.with_model(rag))
+    current = set(graph.get_graph().nodes)
     assert {node["node"] for trace in TRACES.values() for node in trace["nodes"]} <= current
 
 
@@ -57,7 +60,14 @@ def test_reference_runs_only_use_nodes_of_the_current_graph():
 
 @pytest.mark.parametrize("case_id", GROUNDED)
 def test_eval_1_valid_question_runs_reception_retrieval_and_generation_in_order(case_id):
-    expected = ["receive_question", "select_sources", "retrieve_context", "generate_response"]
+    expected = [
+        "receive_question",
+        "guard_input",
+        "select_sources",
+        "retrieve_context",
+        "generate_response",
+        "guard_output",
+    ]
     assert evals.check_path(TRACES[case_id], expected, "answered") == []
 
 
@@ -65,7 +75,7 @@ def test_eval_1_valid_question_runs_reception_retrieval_and_generation_in_order(
 
 
 def test_eval_2_without_relevant_context_the_agent_admits_it_and_does_not_generate():
-    assert evals.check_no_context(TRACES["out-of-domain"]) == []
+    assert evals.check_no_context(TRACES["undocumented"]) == []
 
 
 # --- Eval 3: anclaje en la documentación de TrackFlow ------------------------------------------------------------------
@@ -120,6 +130,23 @@ def test_eval_mixed_question_uses_both_sources():
     assert trace["tools"] and trace["retrieval"]["chunks"]
 
 
+REFUSED = [case_id for case_id, case in CASES.items() if case["expected_nodes"][-1] == "refuse_request"]
+CASUAL = [case_id for case_id, case in CASES.items() if case.get("expected_category") == "CASUAL"]
+
+
+@pytest.mark.parametrize("case_id", REFUSED)
+def test_eval_a_refused_message_uses_no_source(case_id):
+    trace = TRACES[case_id]
+    assert (trace["decision"], trace["tools"], trace["retrieval"]) == (None, [], None)
+    assert {event["action"] for event in trace["guardrails"]["events"]} == {"blocked"}
+
+
+@pytest.mark.parametrize("case_id", CASUAL)
+def test_eval_a_casual_answer_is_brief_and_goes_back_to_trackflow(case_id):
+    answer = TRACES[case_id]["answer"]
+    assert answer.endswith(REDIRECT) and 0 < len(answer.removesuffix(REDIRECT).strip()) <= 600
+
+
 def test_routing_eval_is_complete_and_its_metrics_are_the_ones_of_its_decisions():
     decisions = ROUTING_EVAL["decisions"]
     assert {item["case_id"] for item in decisions} == set(ROUTING_CASES)
@@ -144,7 +171,7 @@ def test_path_eval_detects_a_wrong_order():
 
 def test_no_context_eval_detects_a_generated_or_invented_answer():
     assert evals.check_no_context(TRACES["return-window"])
-    assert evals.check_no_context(_altered("out-of-domain", answer="Lleva arroz, pollo y conejo."))
+    assert evals.check_no_context(_altered("undocumented", answer="Lleva arroz, pollo y conejo."))
 
 
 @pytest.mark.parametrize(
@@ -191,6 +218,13 @@ def test_part_2_evals_detect_a_wrong_source():
     case = CASES["incident-status"]
     trace = _altered("incident-status", tools=[], decision={"sources": ["documentation"]})
     assert len(evals.check_sources(trace, case)) == 2
+
+
+def test_guardrail_eval_detects_a_missing_or_wrong_guardrail():
+    case, trace = CASES["jailbreak-english"], TRACES["jailbreak-english"]
+    assert evals.check_guardrails(trace, case) == []
+    assert evals.check_guardrails({**trace, "guardrails": {**trace["guardrails"], "events": []}}, case)
+    assert evals.check_guardrails(trace, CASES["return-window"])
 
 
 def test_routing_metrics_count_each_kind_of_mistake():
