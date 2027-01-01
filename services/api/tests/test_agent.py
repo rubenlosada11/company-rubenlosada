@@ -22,6 +22,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END
 
 from tests.mcp_double import SETTINGS, McpDouble, answering, broken, over_the_api, refusing
+from tests.memory_double import make_memory
 from tests.test_agent_tools import INCIDENT
 
 QUESTION = "¿Cuál es la ventana de devolución de Marca Ficticia?"
@@ -87,13 +88,13 @@ class NoRequests:
         raise AssertionError("Esta pregunta no debe consultar los gestores")
 
 
-def make_agent(rag, decision=DOCUMENTATION, mcp=None):
+def make_agent(rag, decision=DOCUMENTATION, mcp=None, memory=None):
     def router(question):
         if isinstance(decision, Exception):
             raise decision
         return decision
 
-    return SupportAgent(rag, router=router, mcp=mcp or NoRequests())
+    return SupportAgent(rag, router=router, mcp=mcp or NoRequests(), memory=memory or make_memory())
 
 
 def _names(trace):
@@ -405,7 +406,7 @@ def test_an_answer_is_not_lost_when_the_trace_cannot_be_stored(monkeypatch):
 def test_a_broken_graph_fails_with_a_clear_error(monkeypatch):
     monkeypatch.setattr(nodes, "make_generate_response", lambda rag: None)
     with pytest.raises(AgentBuildError, match="No se ha podido construir el grafo"):
-        build_graph(FakeRag(), lambda question: DOCUMENTATION, NoRequests(), InMemorySaver())
+        build_graph(FakeRag(), lambda question: DOCUMENTATION, NoRequests(), InMemorySaver(), make_memory())
 
 
 def test_each_transition_leaves_an_inspectable_checkpoint():

@@ -36,6 +36,12 @@ ASK_PRODUCT = "Para consultar el inventario necesito el código de SKU o el nomb
 MISSING_DATA = {"incident_id": ASK_INCIDENT, "product": ASK_PRODUCT}
 
 DOCUMENTATION_UNAVAILABLE = "No he podido consultar la documentación en este momento. Inténtalo de nuevo más tarde."
+DOCUMENTATION_SILENT = "La documentación no responde a esta pregunta."
+NOTHING_ASKED = "Entendido. No me has pedido ningún dato, así que no he consultado nada."
+MEMORY_NOTE = (
+    "Me pediste recordarlo; no es documentación oficial. Si no coincide con ella, puede que la documentación esté sin "
+    "actualizar."
+)
 TRUNCATED = f"Solo consulto {MAX_QUERIES} incidencias o productos por pregunta: el resto no está en esta respuesta."
 
 SOURCE_NAMES: dict[ToolName, str] = {"incidents": "gestor de incidencias", "inventory": "inventario"}
@@ -136,16 +142,32 @@ def render_result(result: ToolResult) -> str:
     return _failure(result)
 
 
+def _memories(memories: Sequence[Mapping[str, Any]]) -> str:
+    """Los recuerdos, tal como se aprobaron. Como los datos operativos, los escribe este código y no el modelo."""
+    lines = [
+        f"- {item['content']} (aprobado el {datetime.fromisoformat(item['approved_at']).strftime('%d/%m/%Y')})"
+        for item in memories
+    ]
+    return "\n".join(lines) + f"\n\n{MEMORY_NOTE}"
+
+
 def compose(
-    results: Sequence[ToolResult], documentation: str | None, missing: str | None, truncated: bool = False
+    results: Sequence[ToolResult],
+    documentation: str | None,
+    missing: str | None,
+    truncated: bool = False,
+    memories: Sequence[Mapping[str, Any]] = (),
 ) -> str:
     """Respuesta final. Cada bloque dice de qué fuente sale; `documentation` ya viene redactada por el RAG."""
     sections: dict[str, list[str]] = {}
+    if memories:
+        # Primero: es lo que el usuario ya ha tenido que corregir alguna vez.
+        sections["**Según tu memoria**"] = [_memories(memories)]
     for result in results:
         sections.setdefault(f"**Según el {SOURCE_NAMES[result['tool']]}**", []).append(render_result(result))
     if documentation:
         sections["**Según la documentación**"] = [documentation]
-    if len(sections) == 1 and not documentation:
+    if len(sections) == 1 and not documentation and not memories:
         blocks = ["\n\n".join(texts) for texts in sections.values()]
         # Una sola fuente: basta con citarla al final, como hace el RAG. Solo si ha dado algún dato.
         if succeeded := [result for result in results if result["outcome"] == "success"]:

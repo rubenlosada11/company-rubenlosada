@@ -73,6 +73,12 @@ def make_select_sources(rag: Any, router: Router) -> Node:
     return select_sources
 
 
+def acknowledge_statement(state: AgentState) -> AgentState:
+    """El mensaje no pide nada. Si habla de algo que ya se recuerda, se muestra."""
+    recalled = recalled_memories(state)
+    return {"response": answers.compose([], None, None, memories=recalled) if recalled else answers.NOTHING_ASKED}
+
+
 def ask_for_details(state: AgentState) -> AgentState:
     """Falta el dato que identifica lo que se quiere consultar: se pide, no se adivina."""
     return {"response": answers.MISSING_DATA[state["plan"]["missing"]]}
@@ -101,7 +107,7 @@ def documentation_question(state: AgentState) -> str:
     incidencias encontradas: la documentación habla de paquetes perdidos o devoluciones, no de la incidencia 12.
     """
     plan = state["plan"]
-    if not is_composed(state) or not plan["documentation_query"]:
+    if not has_operational_part(state) or not plan["documentation_query"]:
         return state["question"]
     categories = {
         answers.CATEGORY_LABELS[result["items"][0]["category"]].lower()
@@ -112,10 +118,28 @@ def documentation_question(state: AgentState) -> str:
     return plan["documentation_query"][: MAX_DOCUMENTATION_QUESTION - len(suffix)] + suffix
 
 
-def is_composed(state: AgentState) -> bool:
-    """La respuesta tiene algo más que documentación: la termina `compose_response`."""
+def has_operational_part(state: AgentState) -> bool:
     plan = state["plan"]
     return bool(plan["incidents"] or plan["inventory"] or plan["missing"])
+
+
+def recalled_memories(state: AgentState) -> list[dict[str, Any]]:
+    """Recuerdos del usuario que vienen al caso. Nunca se pasan al RAG ni al router: solo se muestran."""
+    memory = state.get("memory")
+    return memory["recalled"] if memory else []
+
+
+def is_composed(state: AgentState) -> bool:
+    """La respuesta tiene algo más que documentación: la termina `compose_response`."""
+    return has_operational_part(state) or bool(recalled_memories(state))
+
+
+def documentary_part(state: AgentState) -> str | None:
+    """Lo que la respuesta ha sacado de la documentación. Sin datos del gestor de incidencias ni del inventario."""
+    plan = state.get("plan")
+    if not plan or not plan["documentation"] or not state.get("context") or state.get("error"):
+        return None
+    return state.get("documentation") if is_composed(state) else state.get("response")
 
 
 def make_retrieve_context(rag: Any) -> Node:
@@ -152,6 +176,13 @@ def compose_response(state: AgentState) -> AgentState:
     """Une los datos operativos con la parte documental, si la hay, sin mezclar de dónde sale cada cosa."""
     plan = state["plan"]
     documentation = state["response"]
+    recalled = recalled_memories(state)
     if plan["documentation"] and state.get("error"):
         documentation = answers.DOCUMENTATION_UNAVAILABLE
-    return {"response": answers.compose(state["tool_results"], documentation, plan["missing"], plan["truncated"])}
+    elif plan["documentation"] and not state["context"] and recalled:
+        # La respuesta habitual sin contexto dice que no hay información, y aquí sí la hay: la del recuerdo.
+        documentation = answers.DOCUMENTATION_SILENT
+    response = answers.compose(
+        state["tool_results"], documentation, plan["missing"], plan["truncated"], memories=recalled
+    )
+    return {"response": response, "documentation": documentation}

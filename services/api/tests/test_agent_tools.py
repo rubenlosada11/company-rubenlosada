@@ -296,7 +296,20 @@ def test_a_decision_that_cannot_be_understood_is_an_error(calls):
 
 
 def test_the_functions_offered_to_the_model_only_read():
-    assert set(routing.FUNCTIONS) == {"search_documentation", "get_incidents", "get_stock", "ask_for_missing_data"}
+    assert set(routing.FUNCTIONS) == {
+        "search_documentation",
+        "get_incidents",
+        "get_stock",
+        "ask_for_missing_data",
+        "no_request",
+    }
+
+
+def test_a_message_that_asks_for_nothing_has_an_empty_plan():
+    nothing = build_plan([call("no_request")], "Gracias, resuelto")
+    assert not any(nothing.values())
+    both = build_plan([call("no_request"), call("search_documentation", query="q")], "SEUR ya no va. ¿Y MRW?")
+    assert both["documentation"] is True
 
 
 class FakeGateway:

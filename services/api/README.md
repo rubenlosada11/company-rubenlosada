@@ -555,6 +555,14 @@ Devuelve `answer`, `status`, `trace_id` y `trace_stored`. `status` es `answered`
 se ha podido consultar la fuente), `needs_details` (falta el número de la incidencia o el producto) o `no_context`. Errores:
 422 (pregunta vacía o cuerpo no válido), 401 y 503 sin detalles internos. `/knowledge/query` no cambia.
 
+**Memoria (Hito 8):** si el mensaje corrige algo que merezca recordarse, la respuesta termina proponiéndolo. Solo se guarda si
+el usuario lo aprueba en el siguiente mensaje, enviado con el `conversation_id` que devuelve la respuesta. Los recuerdos son
+privados de cada usuario: `GET /agent/memories`, `GET /agent/memories/audit` (registro de solo inserción) y
+`DELETE /agent/memories/{memory_id}`. Diseño: [`docs/agent/agent-memory.md`](../../docs/agent/agent-memory.md).
+
+- **Tablas de la memoria:** en SQLite se crean solas; en Supabase, aplica antes
+  [`migrations/20270101120000_agent_memory.sql`](./migrations/20270101120000_agent_memory.sql). Sin ella, el agente responde
+  igual y avisa de que la memoria no está disponible.
 - **Traces:** tabla `agent_traces` de `DATABASE_URL`. En SQLite se crea sola; en Supabase, aplica antes
   [`migrations/20261227120000_agent_traces.sql`](./migrations/20261227120000_agent_traces.sql) y
   [`migrations/20261227230000_agent_traces_status.sql`](./migrations/20261227230000_agent_traces_status.sql). Consulta:
@@ -562,7 +570,7 @@ se ha podido consultar la fuente), `needs_details` (falta el número de la incid
 - **Configuración:** la del RAG y las cuatro variables del servidor MCP: `TRACKFLOW_MCP_URL`, `MCP_OAUTH_TOKEN_URL`,
   `MCP_CLIENT_ID` y `MCP_CLIENT_SECRET`. Sin ellas, el agente responde solo con la documentación.
 - **Tests:** `uv run pytest tests/test_agent.py tests/test_agent_tools.py tests/test_agent_mcp_client.py
-  tests/test_agent_endpoint.py`. Diseño, tools, formato del trace y evals:
+  tests/test_agent_endpoint.py`. Los de la memoria, `tests/test_agent_memory*.py`. Diseño, tools, formato del trace y evals:
   [`docs/agent/langgraph-agent.md`](../../docs/agent/langgraph-agent.md).
 
 ## Procesos en segundo plano (job runner)
@@ -703,7 +711,7 @@ services/api/
 │   ├── create_admin.py   # `uv run create-admin <email>`
 │   ├── seed_inventory.py # `uv run seed-inventory [email]`
 │   ├── telemetry/        # captura, almacenamiento y reporte técnico de la telemetría
-│   ├── agent/            # agente de soporte con LangGraph: grafo, enrutamiento, tools de solo lectura y traces
+│   ├── agent/            # agente de soporte con LangGraph: grafo, enrutamiento, tools de solo lectura, memoria y traces
 │   ├── rag_pipeline.py   # carga perezosa de data/pipelines/rag.py (la usan /knowledge y /agent)
 │   ├── reporting/        # pipeline de desempeño semanal: weeks, extract, validate, aggregate, load, runs, flow, CLI
 │   ├── jobs/             # job runner de los procesos en segundo plano (job_runs); la API no lo importa
@@ -721,7 +729,7 @@ services/api/
 │       ├── agent.py      # /agent (ejecuta el grafo de app/agent/)
 │       ├── telemetry.py  # /telemetry (recepción de eventos y reporte técnico)
 │       └── reporting.py  # /reporting (reporte semanal y ejecuciones del pipeline)
-├── migrations/           # SQL versionado para PostgreSQL/Supabase (telemetría, reporting, job_runs, task_dead_letters y agent_traces)
+├── migrations/           # SQL versionado para PostgreSQL/Supabase (telemetría, reporting, job_runs, task_dead_letters, agent_traces y agent_memory)
 ├── tests/
 └── db/                   # base local (ignorada en git)
 ```

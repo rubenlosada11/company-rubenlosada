@@ -42,6 +42,9 @@ Esta carpeta contiene la **documentación transversal** del monorepo: guías de 
   el RAG y las tools de solo lectura de incidencias e inventario (a través del
   [servidor MCP](../mcps/trackflow-mcp/README.md)), contratos, timeout y fallback, traces (`agent_traces`),
   `POST /agent/query`, evals, configuración y limitaciones.
+- [`agent/agent-memory.md`](./agent/agent-memory.md) — **memoria del agente** (Hito 8, MEM-092): arquitectura elegida y
+  alternativas, memoria frente a RAG, autoevaluación, consentimiento, auditoría, caducidad, seguridad, API y limitaciones.
+  [`agent-memory-evidence.md`](./agent-memory-evidence.md): los ciclos aprobado y rechazado y los demás casos, con el modelo real.
 - [`telemetry/nightly-export.md`](./telemetry/nightly-export.md) — proceso nocturno de telemetría (DEV-53): script
   independiente de la API que exporta el día a CSV y lanza el pipeline en un subprocess, tabla `job_runs` (máquina de
   estados, candado atómico con índice único parcial, idempotencia por fecha), `cron`, logs, pruebas y limitaciones.

@@ -1,20 +1,20 @@
 {
-  "evaluated_at": "2026-12-27T22:39:55+00:00",
+  "evaluated_at": "2027-01-01T18:05:58+00:00",
   "model": "madrid-spain/openrouter/openai/gpt-6-luna",
   "repetitions": 3,
   "metrics": {
     "all": {
-      "decisions": 87,
-      "routing_accuracy": 0.9885,
+      "decisions": 111,
+      "routing_accuracy": 0.991,
       "incidents_accuracy": 1.0,
-      "inventory_accuracy": 0.9885,
-      "documentation_accuracy": 1.0,
-      "invocation_precision": 1.0,
-      "invocation_recall": 0.9848,
-      "isolation": 1.0
+      "inventory_accuracy": 0.991,
+      "documentation_accuracy": 0.991,
+      "invocation_precision": 0.9846,
+      "invocation_recall": 0.9697,
+      "isolation": 0.9861
     },
     "seen": {
-      "decisions": 48,
+      "decisions": 57,
       "routing_accuracy": 1.0,
       "incidents_accuracy": 1.0,
       "inventory_accuracy": 1.0,
@@ -24,14 +24,14 @@
       "isolation": 1.0
     },
     "unseen": {
-      "decisions": 39,
-      "routing_accuracy": 0.9744,
+      "decisions": 54,
+      "routing_accuracy": 0.9815,
       "incidents_accuracy": 1.0,
-      "inventory_accuracy": 0.9744,
-      "documentation_accuracy": 1.0,
-      "invocation_precision": 1.0,
-      "invocation_recall": 0.9744,
-      "isolation": 1.0
+      "inventory_accuracy": 0.9815,
+      "documentation_accuracy": 0.9815,
+      "invocation_precision": 0.9737,
+      "invocation_recall": 0.9487,
+      "isolation": 0.9697
     }
   },
   "decisions": [
@@ -87,7 +87,7 @@
       "case_id": "doc-number-volume",
       "plan": {
         "documentation": true,
-        "documentation_query": "¿Cuánto paga al mes un cliente por almacenamiento según el volumen ocupado en Zaragoza? Indica las tarifas mensuales aplicables.",
+        "documentation_query": "¿Cuál es la tarifa mensual de almacenamiento en Zaragoza según el volumen ocupado en metros cúbicos?",
         "incidents": [],
         "inventory": [],
         "missing": null,
@@ -164,7 +164,7 @@
       "case_id": "mixed-procedure",
       "plan": {
         "documentation": true,
-        "documentation_query": "¿Qué procedimiento aplica a una incidencia?",
+        "documentation_query": "¿Qué procedimiento aplica a una incidencia concreta y cómo se consulta su estado actual?",
         "incidents": [
           {
             "incident_id": 482
@@ -249,7 +249,7 @@
       "case_id": "h-doc-late-carrier",
       "plan": {
         "documentation": true,
-        "documentation_query": "¿Qué compensación podemos ofrecer a la marca según el contrato cuando un transportista vuelve a entregar tarde?",
+        "documentation_query": "¿Qué compensación podemos ofrecer a la marca según el contrato cuando un transportista realiza una entrega tarde?",
         "incidents": [],
         "inventory": [],
         "missing": null,
@@ -376,8 +376,13 @@
             "incident_id": 40
           }
         ],
-        "inventory": [],
-        "missing": "product",
+        "inventory": [
+          {
+            "product": "auriculares",
+            "warehouse": "LA"
+          }
+        ],
+        "missing": null,
         "truncated": false
       },
       "error": null
@@ -435,17 +440,10 @@
     {
       "case_id": "h-stock-two",
       "plan": {
-        "documentation": false,
-        "documentation_query": null,
+        "documentation": true,
+        "documentation_query": "¿Qué queda de los productos TEC-EAR-001 y TEC-CHG-065?",
         "incidents": [],
-        "inventory": [
-          {
-            "sku": "TEC-EAR-001"
-          },
-          {
-            "sku": "TEC-CHG-065"
-          }
-        ],
+        "inventory": [],
         "missing": null,
         "truncated": false
       },
@@ -461,6 +459,102 @@
             "incident_id": 7
           }
         ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "st-correction",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "st-closing",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "st-note",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-st-remember",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-st-strike",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-st-preference",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-st-closed",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-st-and-question",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cuál es la ventana de devolución?",
+        "incidents": [],
         "inventory": [],
         "missing": null,
         "truncated": false
@@ -507,7 +601,7 @@
       "case_id": "doc-lost-parcel",
       "plan": {
         "documentation": true,
-        "documentation_query": "¿Qué procedimiento se sigue ante un paquete perdido?",
+        "documentation_query": "¿Qué procedimiento debemos seguir ante un paquete perdido?",
         "incidents": [],
         "inventory": [],
         "missing": null,
@@ -596,7 +690,7 @@
       "case_id": "mixed-procedure",
       "plan": {
         "documentation": true,
-        "documentation_query": "¿Qué procedimiento aplica a una incidencia?",
+        "documentation_query": "¿Qué procedimiento aplica a una incidencia de TrackFlow?",
         "incidents": [
           {
             "incident_id": 482
@@ -681,7 +775,7 @@
       "case_id": "h-doc-late-carrier",
       "plan": {
         "documentation": true,
-        "documentation_query": "¿Qué compensación podemos ofrecer a la marca según el contrato por una entrega tardía recurrente del transportista?",
+        "documentation_query": "¿Qué compensación podemos ofrecer a la marca según el contrato cuando un transportista realiza una entrega tarde?",
         "incidents": [],
         "inventory": [],
         "missing": null,
@@ -757,6 +851,10 @@
           {
             "status": "in_progress",
             "branch": "zaragoza_warehouse"
+          },
+          {
+            "status": "in_progress",
+            "branch": "zaragoza_office"
           }
         ],
         "inventory": [],
@@ -905,6 +1003,102 @@
       "error": null
     },
     {
+      "case_id": "st-correction",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "st-closing",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "st-note",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-st-remember",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-st-strike",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-st-preference",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-st-closed",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-st-and-question",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cuál es la ventana de devolución?",
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
       "case_id": "doc-returns",
       "plan": {
         "documentation": true,
@@ -944,7 +1138,7 @@
       "case_id": "doc-lost-parcel",
       "plan": {
         "documentation": true,
-        "documentation_query": "¿Qué procedimiento se sigue ante un paquete perdido?",
+        "documentation_query": "¿Qué procedimiento debemos seguir ante un paquete perdido?",
         "incidents": [],
         "inventory": [],
         "missing": null,
@@ -1033,7 +1227,7 @@
       "case_id": "mixed-procedure",
       "plan": {
         "documentation": true,
-        "documentation_query": "¿Qué procedimiento aplica a una incidencia?",
+        "documentation_query": "¿Qué procedimiento aplica a una incidencia concreta de TrackFlow?",
         "incidents": [
           {
             "incident_id": 482
@@ -1335,6 +1529,102 @@
             "incident_id": 7
           }
         ],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "st-correction",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "st-closing",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "st-note",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-st-remember",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-st-strike",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-st-preference",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-st-closed",
+      "plan": {
+        "documentation": false,
+        "documentation_query": null,
+        "incidents": [],
+        "inventory": [],
+        "missing": null,
+        "truncated": false
+      },
+      "error": null
+    },
+    {
+      "case_id": "h-st-and-question",
+      "plan": {
+        "documentation": true,
+        "documentation_query": "¿Cuál es la ventana de devolución?",
+        "incidents": [],
         "inventory": [],
         "missing": null,
         "truncated": false

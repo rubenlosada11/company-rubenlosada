@@ -13,6 +13,8 @@ from langgraph.types import StateSnapshot
 
 from app.agent.graph import AgentBuildError, build_graph
 from app.agent.mcp_client import McpSettings, McpTools
+from app.agent.memory.nodes import AgentContext, AgentMemory, MemoryTurn, new_turn
+from app.agent.memory.sql_store import SqlMemoryStore
 from app.agent.nodes import Router
 from app.agent.routing import SourceRouter
 from app.agent.state import AgentState
@@ -39,6 +41,9 @@ class AgentRun:
     answer: str | None
     error: str | None
     trace_stored: bool
+    # Solo si se ha dicho quién pregunta.
+    conversation_id: str | None = None
+    memory: MemoryTurn | None = None
 
 
 class SupportAgent:
@@ -55,27 +60,46 @@ class SupportAgent:
         *,
         router: Router | None = None,
         mcp: McpTools | None = None,
+        memory: AgentMemory | None = None,
     ) -> None:
         self._checkpointer = checkpointer or InMemorySaver()
         self._threads: deque[str] | None = deque() if checkpointer is None else None
         self._threads_lock = threading.Lock()
         self.graph = build_graph(
-            rag, router or SourceRouter(rag), mcp or McpTools(McpSettings.from_env()), self._checkpointer
+            rag,
+            router or SourceRouter(rag),
+            mcp or McpTools(McpSettings.from_env()),
+            self._checkpointer,
+            memory or AgentMemory.with_model(rag, SqlMemoryStore()),
         )
         self._conditional_nodes = {edge.source for edge in self.graph.get_graph().edges if edge.conditional}
 
-    def ask(self, question: str) -> AgentRun:
+    def ask(
+        self, question: str, *, user_id: str | None = None, conversation_id: str | None = None
+    ) -> AgentRun:
         """Una ejecución completa. Los fallos previstos salen en `status`/`error`; los imprevistos se relanzan.
 
         En los dos casos se guarda el trace. Si no se puede guardar, la respuesta no se pierde: `trace_stored=False`.
+
+        `user_id` es el usuario **autenticado**: lo pone quien llama, nunca el texto de la pregunta. Sin él no hay memoria.
+        `conversation_id` une una propuesta de memoria con la respuesta del usuario; sin él empieza una conversación.
         """
         trace_id = str(uuid.uuid4())
+        if user_id:
+            conversation_id = conversation_id or str(uuid.uuid4())
+            context = AgentContext(trace_id=trace_id, user_id=user_id, conversation_id=conversation_id)
+            start: AgentState = {"question": question, "memory": new_turn()}
+        else:
+            conversation_id = None
+            context = AgentContext(trace_id=trace_id)
+            start = {"question": question}
         recorder = TraceRecorder(trace_id, question, self._conditional_nodes)
         state: AgentState = {}
         try:
             for mode, payload in self.graph.stream(
-                {"question": question},
+                start,
                 self._config(trace_id),
+                context=context,
                 stream_mode=["tasks", "values"],
             ):
                 if mode == "tasks":
@@ -95,6 +119,8 @@ class SupportAgent:
             answer=trace["answer"],
             error=state.get("error"),
             trace_stored=stored,
+            conversation_id=conversation_id,
+            memory=state.get("memory"),
         )
 
     def checkpoints(self, trace_id: str) -> list[StateSnapshot]:

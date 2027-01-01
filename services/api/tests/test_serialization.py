@@ -70,6 +70,7 @@ FORBIDDEN_KEYS = {
 NO_JSON_BODY = {
     ("DELETE", "/users/{user_id}"),
     ("DELETE", "/suppliers/{supplier_id}"),
+    ("DELETE", "/agent/memories/{memory_id}"),
     ("GET", "/api/incidents/results/export"),
 }
 
@@ -132,8 +133,9 @@ def test_route_inventory_matches_the_registered_app():
     assert declared == published
     # 33 de la auditoría + `POST /telemetry/events` (captura de telemetría) + `GET /telemetry/report` (reporte) + las 3
     # de `/reporting` (pipeline de desempeño semanal) + las 2 de `/tasks` (tareas asíncronas, DEV-55) +
-    # `POST /knowledge/query` (RAG, Hito 7) + `POST /agent/query` (agente de soporte con LangGraph).
-    assert len(declared) == 42
+    # `POST /knowledge/query` (RAG, Hito 7) + `POST /agent/query` (agente de soporte con LangGraph) + las 3 de
+    # `/agent/memories` (memoria del agente, Hito 8).
+    assert len(declared) == 45
 
 
 @pytest.mark.parametrize("route", application_routes(), ids=lambda route: f"{sorted(route.methods)[0]} {route.path}")
