@@ -109,6 +109,18 @@ def latest_traces(limit: int = 20) -> list[dict[str, Any]]:
         raise _storage_error(error) from None
 
 
+def traces_since(moment: datetime | None = None) -> list[dict[str, Any]]:
+    """Traces desde ese momento, o todos, del más antiguo al más reciente."""
+    statement = select(agent_traces.c.trace).order_by(agent_traces.c.started_at)
+    if moment is not None:
+        statement = statement.where(agent_traces.c.started_at >= moment)
+    try:
+        with _engine().connect() as connection:
+            return list(connection.execute(statement).scalars())
+    except SQLAlchemyError as error:
+        raise _storage_error(error) from None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Consulta los traces del agente (tabla agent_traces).")
     parser.add_argument("trace_id", nargs="?", help="Muestra ese trace completo en JSON.")
