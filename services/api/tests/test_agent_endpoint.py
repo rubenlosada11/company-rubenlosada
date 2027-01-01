@@ -34,12 +34,19 @@ def test_answer_comes_from_the_graph_and_its_trace_is_available(client, use_rag)
         "status": "answered",
         "trace_id": trace["trace_id"],
         "trace_stored": True,
+        "conversation_id": body["conversation_id"],
+        "memory": {"available": True, "decision": None, "outcome": None, "recalled": [], "proposal": None},
     }
+    # Con un usuario autenticado, la memoria rodea el recorrido de siempre (`test_agent_memory.py`).
     assert [node["node"] for node in trace["nodes"]] == [
         "receive_question",
+        "resolve_proposal",
+        "recall_memories",
         "select_sources",
         "retrieve_context",
         "generate_response",
+        "self_evaluate",
+        "finalize_response",
     ]
     assert rag.calls == [("retrieve", QUESTION), ("generate_answer", QUESTION, [CHUNK])]
     assert CHUNK["text"] not in res.text and "score" not in res.text
