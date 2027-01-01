@@ -5,7 +5,8 @@ las duraciones y las decisiones de routing, sin instrumentar los nodos.
 
 El trace no guarda el texto de la pregunta (puede llevar datos de un cliente), solo su huella y su longitud; ni el
 texto de los chunks, solo de dónde salen y su puntuación; ni el texto con el que se busca un producto o la parte
-documental de la pregunta; ni el token; ni el mensaje de las excepciones, solo su tipo.
+documental de la pregunta; ni el token; ni el mensaje de las excepciones, solo su tipo. De la memoria guarda lo que ha
+pasado y los identificadores; el contenido está en sus propias tablas.
 """
 
 import hashlib
@@ -19,7 +20,8 @@ from app.agent.state import AgentState
 
 # 2 (Parte 2): añade `decision` y `tools`, y los estados `partial`, `not_found`, `unavailable` y `needs_details`.
 # 3 (servidor MCP): en `tools`, `error_code` sustituye a `http_status`.
-SCHEMA_VERSION = 3
+# 4 (memoria): añade `memory`.
+SCHEMA_VERSION = 4
 
 RunStatus = Literal[
     "answered",  # todo lo que pedía la pregunta tiene respuesta
@@ -49,7 +51,7 @@ def run_status(state: AgentState) -> RunStatus:
     if not state.get("response"):
         return "error"
     parts = _part_statuses(state)
-    if parts == {"answered"}:
+    if parts <= {"answered"}:  # vacío: el mensaje no pedía nada
         return "answered"
     if "answered" in parts:
         return "partial"
@@ -59,8 +61,14 @@ def run_status(state: AgentState) -> RunStatus:
 
 def _part_statuses(state: AgentState) -> set[RunStatus]:
     """Resultado de cada cosa que pedía la pregunta."""
-    plan = state["plan"]
+    plan = state.get("plan")
+    memory = state.get("memory")
     parts: set[RunStatus] = set()
+    if memory and (memory["decision"] not in (None, "UNRELATED") or memory["recalled"]):
+        parts.add("answered")
+    if plan is None:
+        # Solo respondía a una propuesta de memoria o, con error, no se ha podido seguir con lo demás.
+        return parts | {"unavailable"} if state.get("error") else parts
     for result in state["tool_results"]:
         if result["outcome"] in FAILURES:
             parts.add("unavailable")
@@ -94,6 +102,22 @@ def _tool_summary(step: int, result: Mapping[str, Any]) -> dict[str, Any]:
         "error_code": result["error_code"],
         "duration_ms": result["duration_ms"],
         "items": result["total"],
+    }
+
+
+def _memory_summary(state: AgentState) -> dict[str, Any] | None:
+    """Qué ha pasado con la memoria, sin su contenido (`None` si no se sabía quién preguntaba)."""
+    turn = state.get("memory")
+    if not turn:
+        return None
+    return {
+        "available": turn["available"],
+        "decision": turn["decision"],
+        "outcome": turn["outcome"],
+        "recalled": [item["id"] for item in turn["recalled"]],
+        "evaluation": turn["evaluation"],
+        "violations": turn["violations"],
+        "proposal_id": turn["proposal"]["id"] if turn["proposal"] else None,
     }
 
 
@@ -193,6 +217,7 @@ class TraceRecorder:
             "decision": _decision(state),
             "tools": self._tools,
             "retrieval": self._retrieval,
+            "memory": _memory_summary(state),
             "answer": state.get("response") if exception is None else None,
             "error": error,
         }
