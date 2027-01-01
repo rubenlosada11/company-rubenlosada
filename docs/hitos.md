@@ -66,3 +66,11 @@ negocio completo en [`CONTEXT.es.md`](../CONTEXT.es.md) y [`CONTEXT-trackflow.es
 | Demo pública | — (API solo en local) |
 | Detalle | [`docs/rag/rag-design.md`](./rag/rag-design.md) |
 
+## Hito 8 — Memoria y Auto-mejora de Agentes (Parte 1)
+
+| | |
+| --- | --- |
+| Carpeta | [`services/api/app/agent/memory/`](../services/api/app/agent/memory/) (`/agent`), [`services/api/migrations/`](../services/api/migrations/), [`data/eval/agent/`](../data/eval/agent/) y [`scripts/`](../scripts/) |
+| Descripción | Memoria persistente para el agente de soporte (ticket MEM-092, BRIEFING [`CONTEXT-memory.es.md`](../CONTEXT-memory.es.md)). El agente de LangGraph detecta las correcciones que merecen recordarse, las propone al final de su respuesta y solo las guarda si el usuario lo aprueba de forma expresa; en otra conversación las muestra aparte de la documentación. Memoria clave-valor por usuario en tres tablas propias (SQLite en local, Supabase), independiente del RAG, con registro de solo inserción, consolidación por asunto, caducidad y bloqueo de datos prohibidos. Con el modelo real: 18 de 18 escenarios, 0 propuestas prohibidas y 0 falsas aprobaciones. La Parte 2 está pendiente. |
+| Demo pública | — (API solo en local, sin interfaz todavía) |
+| Detalle | [`docs/agent/agent-memory.md`](./agent/agent-memory.md) y [`docs/agent-memory-evidence.md`](./agent-memory-evidence.md) |
