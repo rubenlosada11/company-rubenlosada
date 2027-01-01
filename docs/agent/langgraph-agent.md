@@ -8,7 +8,8 @@ Agente que responde al equipo de TrackFlow con dos tipos de información, y deci
   del [servidor MCP de TrackFlow](../../mcps/trackflow-mcp/README.md).
 
 La Parte 1 creó el grafo, los traces y los evals. La Parte 2 añadió el enrutamiento, las dos tools y el fallback. Después,
-las llamadas directas a la API se sustituyeron por el servidor MCP (§4).
+las llamadas directas a la API se sustituyeron por el servidor MCP (§4). El Hito 8 le ha dado **memoria**: recuerda las
+correcciones que cada usuario aprueba. Tiene su propio documento, [`agent-memory.md`](./agent-memory.md).
 
 Código: [`services/api/app/agent/`](../../services/api/app/agent/). Endpoint: `POST /agent/query`.
 
@@ -20,6 +21,7 @@ Código: [`services/api/app/agent/`](../../services/api/app/agent/). Endpoint: `
 | «¿Cuántas zapatillas hay en Zaragoza?» | Inventario |
 | «¿Quién asume el coste de una devolución y cómo está la incidencia 1?» | Gestor de incidencias y RAG |
 | «¿Cómo va mi incidencia?» | Ninguna: pide el número |
+| «SEUR ya no cubre esa zona rural de Zaragoza» | Ninguna: no pregunta nada. Puede acabar en una propuesta de memoria |
 
 ## 1. Qué aporta el grafo
 
@@ -38,6 +40,7 @@ graph TD
     receive_question -. inválida .-> handle_invalid_question
     receive_question -. válida .-> select_sources
     select_sources -. falta un dato .-> ask_for_details
+    select_sources -. no pide nada .-> acknowledge_statement
     select_sources -. error .-> END([END])
     select_sources -. fuentes .-> check_incidents
     select_sources -.-> check_stock
@@ -56,10 +59,16 @@ graph TD
     no_context_response -.-> compose_response
     compose_response --> END
     ask_for_details --> END
+    acknowledge_statement --> END
     handle_invalid_question --> END
 ```
 
 Si `retrieve_context` falla y ya hay datos operativos, va a `compose_response` en lugar de terminar.
+
+Este es el recorrido sin memoria. Cuando se sabe quién pregunta —por HTTP, siempre—, `resolve_proposal` y `recall_memories` van
+antes de `select_sources`, y `self_evaluate` y `finalize_response`, antes del final
+([`agent-memory.md` §2](./agent-memory.md#2-flujo-en-langgraph)). Si hay algún recuerdo que mostrar, la respuesta también pasa
+por `compose_response`.
 
 | Nodo | Responsabilidad |
 | --- | --- |
@@ -67,6 +76,7 @@ Si `retrieve_context` falla y ya hay datos operativos, va a `compose_response` e
 | `handle_invalid_question` | Explica que la pregunta no es válida |
 | `select_sources` | Decide qué fuentes hacen falta y con qué argumentos (§3) |
 | `ask_for_details` | Pide el número de la incidencia o el producto |
+| `acknowledge_statement` | El mensaje no pide ningún dato: lo dice, sin consultar nada |
 | `check_incidents` | Consulta el gestor de incidencias (§4) |
 | `check_stock` | Consulta el inventario (§4) |
 | `retrieve_context` | Recupera los chunks con `retrieve()` |
@@ -80,9 +90,10 @@ coseno, calibrado en el Hito 7. El agente no define otro.
 ### Estado
 
 [`state.py`](../../services/api/app/agent/state.py): `question`, `plan` (la decisión del router), `tool_results` (una
-entrada por consulta, también las fallidas), `context`, `response` y `error` (un código, nunca el mensaje de la
-excepción). No hay historial de mensajes. El identificador de la ejecución va en la configuración de LangGraph, y el token
-del servidor MCP no sale de su cliente: no llega a los checkpoints ni al trace.
+entrada por consulta, también las fallidas), `context`, `documentation` (la parte documental de una respuesta compuesta),
+`memory` (qué ha pasado con la memoria), `response` y `error` (un código, nunca el mensaje de la excepción). No hay historial
+de mensajes. El identificador de la ejecución va en la configuración de LangGraph, y el usuario, en el contexto de ejecución.
+El token del servidor MCP no sale de su cliente. Ni el usuario ni el token llegan a los checkpoints o al trace.
 
 ### Errores del grafo
 
@@ -94,6 +105,7 @@ Los fallos de los gestores no son errores del grafo: la respuesta los explica (�
 | El router no decide (gateway caído o saturado, respuesta no válida) | `routing_failed` | 503 genérico |
 | Qdrant o embeddings caídos, solo documentación | `retrieval_failed`, fin sin generar | 503 genérico |
 | Modelo de generación caído, solo documentación | `generation_failed` | 503 genérico |
+| No se puede clasificar la respuesta a una propuesta de memoria | `decision_failed`; la propuesta sigue pendiente | 503 genérico |
 | Falta configuración | `not_configured` | 503 «no está configurado» |
 | Excepción no prevista (bug) | Se propaga; el trace guarda el nodo y el tipo | 500 genérico |
 
@@ -107,8 +119,9 @@ responde 503, igual que `/knowledge/query`.
 ## 3. Enrutamiento
 
 [`routing.py`](../../services/api/app/agent/routing.py) usa el *tool calling* nativo del modelo de generación. Cada fuente
-es una función que el modelo puede pedir, sola o con otras: `search_documentation`, `get_incidents`, `get_stock` y
-`ask_for_missing_data`. El modelo **solo elige**: no ejecuta nada ni ve los resultados.
+es una función que el modelo puede pedir, sola o con otras: `search_documentation`, `get_incidents`, `get_stock`,
+`ask_for_missing_data` y `no_request`, para los mensajes que no piden nada. El modelo **solo elige**: no ejecuta nada ni ve los
+resultados.
 
 - **Por intención, no por palabras.** «¿Qué hacemos ante un paquete perdido?» pide un procedimiento; «¿cómo va el ticket
   35?», un dato actual. Un número suelto («482 metros cúbicos») no es una incidencia.
@@ -198,14 +211,16 @@ Son dos cosas distintas:
 | Consulta | `agent.checkpoints(trace_id)` en el mismo proceso | Consola, desde cualquier proceso |
 
 El `thread_id` de los checkpoints es el `trace_id`: una pregunta, un hilo. Un checkpointer duradero
-(`langgraph-checkpoint-sqlite` o `-postgres`) solo hace falta para reanudar conversaciones o esperar la aprobación de una
-persona; es otra dependencia y ninguna de las dos cosas existe todavía. `SupportAgent(rag, checkpointer=…)` ya lo admite.
+(`langgraph-checkpoint-sqlite` o `-postgres`) solo hace falta para reanudar una ejecución a medias; es otra dependencia y el
+agente no lo necesita. Las propuestas de memoria esperan la aprobación de una persona en su propia tabla, sin dejar el grafo
+parado: por eso sobreviven a un reinicio. `SupportAgent(rag, checkpointer=…)` admite otro checkpointer.
 
 ### Formato del trace
 
 Sale de los eventos `tasks` que emite LangGraph al empezar y terminar cada nodo
 ([`tracing.py`](../../services/api/app/agent/tracing.py)); los nodos no saben que se les observa. La versión 3 del formato
-cambia `http_status` por `error_code` en `tools`; no necesita ninguna migración. Trace real de «¿Qué procedimiento aplica a
+cambia `http_status` por `error_code` en `tools`. La 4 añade `memory`: la decisión, los recuerdos usados y el resultado de la
+autoevaluación, con identificadores y sin contenido (`null` si no se sabe quién pregunta). Ninguna necesita migración. Trace real de «¿Qué procedimiento aplica a
 la incidencia 1 y cuál es su estado actual?», grabado el 2026-12-28 sobre los datos semilla (respuesta recortada):
 
 ```json
@@ -284,7 +299,8 @@ LangGraph instala `langsmith` como dependencia, pero no se usa: solo enviaría d
 
 ## 7. API
 
-`POST /agent/query`, con login:
+`POST /agent/query`, con login. `conversation_id` es opcional y solo hace falta para responder a una propuesta de memoria
+([`agent-memory.md` §8](./agent-memory.md#8-api)):
 
 ```json
 { "question": "¿En qué estado está la incidencia 12?" }
@@ -295,7 +311,9 @@ LangGraph instala `langsmith` como dependencia, pero no se usa: solo enviaría d
   "answer": "La incidencia 12 está **resuelta**.\n- Categoría: Fallo de entrega\n- Sede: Zaragoza — Oficina\n…",
   "status": "answered",
   "trace_id": "12cb2112-dd01-4edc-8c5d-782759bbde41",
-  "trace_stored": true
+  "trace_stored": true,
+  "conversation_id": "0b0c5a52-6a0e-4f6e-9a51-5b1f8f0c2d17",
+  "memory": {"available": true, "decision": null, "outcome": null, "recalled": [], "proposal": null}
 }
 ```
 
@@ -341,24 +359,26 @@ contesta. Resultado: **13 de 13**.
 
 ### Enrutamiento
 
-[`evaluate_agent_routing.py`](../../scripts/evaluate_agent_routing.py) envía al router las 29 preguntas de
+[`evaluate_agent_routing.py`](../../scripts/evaluate_agent_routing.py) envía al router las 37 preguntas de
 [`routing_cases.json`](../../data/eval/agent/routing_cases.json) y escribe el resultado de cada decisión en
 [`routing_eval.json`](../../data/eval/agent/routing_eval.json).
 
 | Métrica | Cómo se calcula | Mínimo | Resultado |
 | --- | --- | --- | --- |
-| `routing_accuracy` | Decisiones con exactamente las fuentes esperadas | 0,90 | 0,989 |
-| `incidents_`, `inventory_` y `documentation_accuracy` | Decisiones que aciertan si esa fuente hacía falta | — | 1,000 · 0,989 · 1,000 |
-| `invocation_precision` | Llamadas a tools con los argumentos exactos, sobre las hechas | 0,90 | 1,000 |
-| `invocation_recall` | Lo mismo, sobre las esperadas | — | 0,985 |
-| `isolation` | Preguntas de un solo tipo que no usan fuentes del otro | 0,95 | 1,000 |
+| `routing_accuracy` | Decisiones con exactamente las fuentes esperadas | 0,90 | 0,991 |
+| `incidents_`, `inventory_` y `documentation_accuracy` | Decisiones que aciertan si esa fuente hacía falta | — | 1,000 · 0,991 · 0,991 |
+| `invocation_precision` | Llamadas a tools con los argumentos exactos, sobre las hechas | 0,90 | 0,985 |
+| `invocation_recall` | Lo mismo, sobre las esperadas | — | 0,970 |
+| `isolation` | Preguntas de un solo tipo que no usan fuentes del otro | 0,95 | 0,986 |
 
-Resultado de 87 decisiones (29 preguntas, 3 veces cada una). El único fallo: una vez pidió el producto en «Dime cómo está la
-incidencia 40 y cuántos auriculares quedan en Los Ángeles», aunque estaba en la pregunta. Los mínimos los fija este
+Resultado de 111 decisiones (37 preguntas, 3 veces cada una) el 2027-01-01, tras añadir `no_request` y 8 mensajes que no
+piden nada o que mezclan una corrección con una pregunta: los 8 aciertan siempre. Hubo dos fallos, una vez cada uno: «¿Qué queda
+de TEC-EAR-001 y de TEC-CHG-065?» fue a la documentación, y «¿Cuántas incidencias tenemos en curso en el almacén de
+Zaragoza?» consultó también la oficina. Antes de la memoria, el acierto era 0,989 (87 decisiones). Los mínimos los fija este
 proyecto; el BRIEFING no da ninguno para el enrutamiento.
 
-**Limitaciones de los evals:** son 29 preguntas escritas por quien hizo el prompt, y 16 (`split: seen`) son del enunciado,
-parecidas a sus ejemplos o han motivado un cambio; las otras 13 (`unseen`), no. Con preguntas reales el acierto puede ser
+**Limitaciones de los evals:** son 37 preguntas escritas por quien hizo el prompt, y 19 (`split: seen`) son del enunciado,
+parecidas a sus ejemplos o han motivado un cambio; las otras 18 (`unseen`), no. Con preguntas reales el acierto puede ser
 menor. La fidelidad no detecta una cifra correcta atribuida a otra cosa. Hay que **repetir los dos** si cambian el grafo,
 los modelos, los prompts o la documentación.
 
@@ -419,7 +439,8 @@ uv run pytest tests/test_agent.py tests/test_agent_tools.py tests/test_agent_mcp
 
 ## 11. Limitaciones
 
-- **Sin memoria de conversación.** «¿Y la anterior?» no se puede resolver: el agente pide el número.
+- **Sin historial de la conversación.** «¿Y la anterior?» no se puede resolver: el agente pide el número. La memoria guarda
+  reglas aprobadas, no lo que se ha hablado ([limitaciones](./agent-memory.md#12-limitaciones)).
 - **La documentación no tiene procedimientos de incidencias.** Cubre devoluciones, SLA, transportistas y tarifas. Ante «¿qué
   procedimiento aplica a la incidencia…?» da lo relacionado y reconoce que no hay uno específico.
 - La respuesta sobre una incidencia no incluye su título ni su descripción: están en el gestor.

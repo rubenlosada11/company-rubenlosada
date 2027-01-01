@@ -43,6 +43,9 @@ This folder holds **cross-cutting documentation** for the monorepo: architecture
   and the read-only incident and inventory tools (through the [MCP server](../mcps/trackflow-mcp/README.md)), contracts,
   timeout and fallback, traces (`agent_traces`),
   `POST /agent/query`, evals, configuration and limitations.
+- [`agent/agent-memory.md`](./agent/agent-memory.md) — agent memory (Milestone 8, MEM-092, in Spanish): chosen architecture and
+  alternatives, memory vs RAG, self-evaluation, consent, audit log, expiry, security, API and limitations.
+  [`agent-memory-evidence.md`](./agent-memory-evidence.md): approved and rejected cycles and other cases with the real model.
 - [`telemetry/nightly-export.md`](./telemetry/nightly-export.md) — nightly telemetry process (DEV-53, in Spanish):
   standalone script that exports the day to CSV and runs the pipeline in a subprocess, `job_runs` table (state
   machine, atomic lock via a partial unique index, per-date idempotency), cron, logs, tests and limitations.

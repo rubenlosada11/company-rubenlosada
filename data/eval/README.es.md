@@ -26,6 +26,10 @@ Esta carpeta está orientada a **evaluación y validación**: datasets de evalua
   (`scripts/record_agent_runs.py`). [`routing_cases.json`](./agent/routing_cases.json) y
   [`routing_eval.json`](./agent/routing_eval.json): preguntas para medir el enrutamiento y su resultado
   (`scripts/evaluate_agent_routing.py`). Diseño: [`docs/agent/langgraph-agent.md`](../../docs/agent/langgraph-agent.md).
+  De la memoria: [`memory_cases.json`](./agent/memory_cases.json) y [`memory_eval.json`](./agent/memory_eval.json), qué
+  propone recordar y cómo entiende la respuesta del usuario (`scripts/evaluate_agent_memory.py`), y
+  [`memory_evidence.json`](./agent/memory_evidence.json), los ciclos completos por HTTP (`scripts/record_agent_memory.py`).
+  Diseño: [`docs/agent/agent-memory.md`](../../docs/agent/agent-memory.md).
 
 - `sales_forecast/` — resultados del modelo de predicción de ventas (`scripts/train_sales_forecast.py`):
   `metrics.json` (split, hiperparámetros, métricas de prueba, PSI, Gini, K², referencias sin modelo y cifras del EDA),
