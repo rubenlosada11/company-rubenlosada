@@ -259,7 +259,8 @@ Mediana de los 54 mensajes de la grabación: 2,5 s por respuesta. La memoria apo
   cambia son las comprobaciones del código.
 - Los mensajes los ha escrito quien ha hecho el sistema. Los agentes de soporte escribirán de otras maneras.
 - La base de la grabación es SQLite. El comportamiento en PostgreSQL se ha probado aparte, con la migración real, en un
-  contenedor local; **en Supabase todavía no se ha aplicado**.
+  contenedor local. En Supabase la migración está aplicada y comprobada el 2027-01-01, **solo con lecturas**: falta guardar allí un
+  recuerdo de verdad.
 - No se ha probado desde una interfaz: ninguna usa todavía este endpoint.
 
 Las limitaciones del diseño están en [`agent-memory.md` §12](./agent/agent-memory.md#12-limitaciones).
@@ -280,5 +281,6 @@ Las limitaciones del diseño están en [`agent-memory.md` §12](./agent/agent-me
 | Un fallo al guardar no se anuncia como éxito | Sí | §5, «Fallo del almacén» |
 | La memoria sobrevive a un reinicio | Sí | §3 y §5, con procesos distintos |
 | El agente anterior sigue funcionando | Sí | 13 de 13 corridas y enrutamiento en 0,991 (antes, 0,989) |
-| Funciona en Supabase | **Sin verificar** | Falta aplicar la migración |
+| Las tablas de Supabase son las de la migración | Sí | Columnas, restricciones, índices, *triggers*, RLS y permisos; la API las lee |
+| Se guarda un recuerdo en Supabase | **Sin verificar** | Solo se ha leído: el registro no se puede borrar y una prueba quedaría para siempre |
 | Funciona desde una interfaz | **Sin verificar** | Ninguna usa `/agent/query` |
