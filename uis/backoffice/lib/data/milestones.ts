@@ -64,4 +64,12 @@ export const MILESTONES: readonly Milestone[] = [
       "Asistente para el equipo Comercial que responde sobre SLA, devoluciones, transportistas y almacenamiento a partir de la documentación interna: chunking semántico, Qdrant, modelos de 4Geeks, POST /knowledge/query y página /conocimiento del backoffice.",
     paths: ["data/process/", "data/pipelines/", "services/api/", "uis/backoffice/", "docs/rag/"],
   },
+  {
+    number: 8,
+    name: "Memoria y Auto-mejora de Agentes (Parte 1)",
+    status: "delivered", // PR #44 fusionada en main el 2027-01-01; la Parte 2 está pendiente
+    summary:
+      "El agente de soporte recuerda entre conversaciones las correcciones de cada usuario, solo si las aprueba de forma expresa: autoevaluación, propuesta, registro de auditoría, caducidad y datos prohibidos bloqueados por código.",
+    paths: ["services/api/", "data/eval/agent/", "docs/agent/"],
+  },
 ];

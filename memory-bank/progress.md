@@ -6,15 +6,15 @@
 
 ## Estado actual (resumen)
 
-- **Rama de trabajo:** `feature/agent-memory` (Hito 8, Parte 1), desde `main` @ `19ef94d`. Último trabajo fusionado, PR #43.
+- **Rama de trabajo:** ninguna abierta; último trabajo fusionado, PR #44 (`main` @ `84645fa`).
 - **Hito 8, Parte 1 — Memoria del agente de soporte** (MEM-092; BRIEFING [`CONTEXT-memory.es.md`](../CONTEXT-memory.es.md)):
   el agente detecta una corrección que merece recordarse, la propone al final de su respuesta y **solo la guarda si el usuario
   lo aprueba de forma expresa**; en otra conversación la usa y la muestra aparte de la documentación. Memoria clave-valor por
   usuario en tres tablas propias de `DATABASE_URL` ([`services/api/app/agent/memory/`](../services/api/app/agent/memory/)), con
   registro de solo inserción, caducidad por categoría y `GET`/`DELETE /agent/memories`. Sin dependencias ni variables nuevas, y
   sin escribir en `trackflow_knowledge`. Con el modelo real: 0 propuestas prohibidas de 58 mensajes y 0 falsas aprobaciones de
-  66 respuestas. Migración `20270101120000_agent_memory.sql` **aplicada en Supabase** (2027-01-01). PR #44 abierta. Diseño:
-  [`docs/agent/agent-memory.md`](../docs/agent/agent-memory.md); evidencia:
+  66 respuestas. Migración `20270101120000_agent_memory.sql` **aplicada en Supabase**. **PR #44 fusionada** (`84645fa`,
+  2027-01-01). Diseño: [`docs/agent/agent-memory.md`](../docs/agent/agent-memory.md); evidencia:
   [`docs/agent-memory-evidence.md`](../docs/agent-memory-evidence.md).
 - **Servidor MCP con OAuth** (práctica sin número de hito): [`mcps/trackflow-mcp/`](../mcps/trackflow-mcp/README.md) expone
   el gestor de incidencias (consultar, registrar, cambiar de estado) y el inventario (solo lectura) con FastMCP, Streamable
@@ -1941,6 +1941,8 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
   columnas que usa el código, sus restricciones, índices y *triggers*, RLS y ningún permiso ajeno, y la API las lee. Están vacías.
 - **No verificado:** guardar un recuerdo en Supabase (el registro no se puede borrar y la prueba quedaría para siempre) ni el uso
   desde una interfaz.
+- **Cierre (2027-01-01):** PR #44 fusionada (`84645fa`); el contenido de `main` es idéntico al de la rama validada. Hito
+  añadido a `docs/hitos.md` y a la portada del backoffice (`milestones.ts`).
 
 ## Trabajo pendiente
 
@@ -2088,6 +2090,5 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
     (`docs/agent/langgraph-agent.md` §11).
 22. Servidor MCP con OAuth: PR #42 fusionada (`20359f2`). Pendiente: `mcpauth` estable cuando publique los metadatos del
     recurso, y despliegue (decisión de infraestructura).
-23. Hito 8, Parte 1 (memoria del agente): revisar y fusionar la PR #44. Al cerrarlo, añadir el hito a `docs/hitos.md` y al
-    backoffice (`milestones.ts`), que solo recogen hitos entregados. Después, la Parte 2. La interfaz del agente se deja para más
-    adelante (decisión del desarrollador).
+23. Hito 8, Parte 1 (memoria del agente): PR #44 fusionada (`84645fa`) y migración aplicada en Supabase. Siguiente: la Parte 2. La
+    interfaz del agente se deja para más adelante (decisión del desarrollador).
