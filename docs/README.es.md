@@ -45,6 +45,9 @@ Esta carpeta contiene la **documentación transversal** del monorepo: guías de 
 - [`agent/agent-memory.md`](./agent/agent-memory.md) — **memoria del agente** (Hito 8, MEM-092): arquitectura elegida y
   alternativas, memoria frente a RAG, autoevaluación, consentimiento, auditoría, caducidad, seguridad, API y limitaciones.
   [`agent-memory-evidence.md`](./agent-memory-evidence.md): los ciclos aprobado y rechazado y los demás casos, con el modelo real.
+- [`agent/agent-guardrails.md`](./agent/agent-guardrails.md) — **guardrails del agente** (Hito 8, SEC-114): capas de protección,
+  jerarquía de instrucciones, clasificación de mensajes, contenido del RAG y de MCP como datos, control de salida, registro y
+  contadores, jailbreaks documentados, tests y limitaciones.
 - [`telemetry/nightly-export.md`](./telemetry/nightly-export.md) — proceso nocturno de telemetría (DEV-53): script
   independiente de la API que exporta el día a CSV y lanza el pipeline en un subprocess, tabla `job_runs` (máquina de
   estados, candado atómico con índice único parcial, idempotencia por fecha), `cron`, logs, pruebas y limitaciones.

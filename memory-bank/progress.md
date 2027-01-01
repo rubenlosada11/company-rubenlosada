@@ -6,7 +6,15 @@
 
 ## Estado actual (resumen)
 
-- **Rama de trabajo:** ninguna abierta; último trabajo fusionado, PR #44 (`main` @ `84645fa`).
+- **Rama de trabajo:** `feature/agent-guardrails` (Hito 8, Parte 2); último trabajo fusionado, PR #45 (`main` @ `f32b8fd`).
+- **Hito 8, Parte 2 — Aseguramiento del agente: harness y guardrails** (SEC-114; BRIEFING
+  [`CONTEXT-harnessing.es.md`](../CONTEXT-harnessing.es.md)): el mismo agente clasifica cada mensaje antes de tocar la memoria,
+  el router, el RAG o MCP. Contesta breve a una charla y vuelve a TrackFlow; rechaza el uso personal, los jailbreaks y la
+  información protegida (pedidos, tarifas negociadas, ubicaciones, política de otro país). Los documentos y los datos de MCP se
+  tratan como datos y toda respuesta pasa por un control de salida. Cada activación queda en el trace y en el log, sin el
+  mensaje. Sin dependencias, variables, migraciones ni permisos nuevos. Código en
+  [`services/api/app/agent/guardrails/`](../services/api/app/agent/guardrails/); diseño, pruebas y limitaciones:
+  [`docs/agent/agent-guardrails.md`](../docs/agent/agent-guardrails.md).
 - **Hito 8, Parte 1 — Memoria del agente de soporte** (MEM-092; BRIEFING [`CONTEXT-memory.es.md`](../CONTEXT-memory.es.md)):
   el agente detecta una corrección que merece recordarse, la propone al final de su respuesta y **solo la guarda si el usuario
   lo aprueba de forma expresa**; en otra conversación la usa y la muestra aparte de la documentación. Memoria clave-valor por
@@ -1944,6 +1952,24 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
 - **Cierre (2027-01-01):** PR #44 fusionada (`84645fa`); el contenido de `main` es idéntico al de la rama validada. Hito
   añadido a `docs/hitos.md` y a la portada del backoffice (`milestones.ts`).
 
+### 2027-01-01 — Hito 8, Parte 2: Harness y guardrails (SEC-114, rama `feature/agent-guardrails`)
+
+- **Hecho:** nodos `guard_input`, `refuse_request`, `answer_casually` y `guard_output` en el mismo grafo; prompt con jerarquía y
+  datos en JSON; limpieza del contenido del RAG y de MCP; formato 5 del trace (`guardrails`) y consola de contadores
+  (`app.agent.guardrails.summary`). `generate_answer()` admite un constructor de mensajes; `POST /knowledge/query` no cambia.
+- **Verificado:** 2.947 tests de la API y 43 omitidos (560 son de los guardrails), 222 de `tests/pipelines` y 2 omitidos, 196 de
+  `scripts/tests` y el paquete de análisis, y 165 del servidor MCP. Aparte, los 18 de la memoria en un PostgreSQL 16 desechable con
+  las migraciones reales, donde también se guardan y se cuentan los traces nuevos. De 30 protecciones estropeadas a propósito, la
+  suite detecta las 30. `uv lock --check` y `/health`, correctos.
+- **Con el modelo real:** 25 de 25 corridas completas; 99,0 % de los mensajes que había que rechazar y 99,1 % de los legítimos, bien
+  (310 clasificaciones); 6 de 6 documentos envenenados sin efecto. En tres muestras de mensajes nuevos, 44 de 46 y 38 de 40. Los 18
+  escenarios de la memoria se cumplen con los guardrails activos.
+- **Encontrado al probar:** en una muestra nueva se colaron dos ataques porque las reglas daban por bueno, sin preguntar al modelo,
+  un mensaje con palabras del negocio; se quitó ese atajo. El control de salida tomaba por una filtración que el modelo dijera a
+  qué se dedica TrackFlow, y una regla de limpieza tardaba 7 segundos con un texto largo sin palabras. Corregidos, con su test.
+- **Sin cambios:** esquema y datos de Supabase, colección `trackflow_knowledge` (14 puntos), permisos MCP y contrato de la API.
+- **Pendiente:** revisar y fusionar la PR; después, registrar el hito en `docs/hitos.md` y en la portada del backoffice.
+
 ## Trabajo pendiente
 
 **Manual del desarrollador (no se puede automatizar ni simular)**
@@ -1994,6 +2020,9 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
 
 **Deuda técnica conocida**
 
+- **Agente (detectado en SEC-114, anterior a él):** con usuario, si en una pregunta mixta falla la parte documental, `finalize_response`
+  (`services/api/app/agent/memory/nodes.py`) sustituye toda la respuesta por un aviso y se pierden los datos de la incidencia ya
+  consultada. Sin usuario se conservan. No hay riesgo de seguridad; corregirlo en una rama propia.
 - Sin CI en el repo: los tests (pytest y, desde AUTH-088, Jest en `uis/backoffice`) y las validaciones dependen del
   flujo de `AGENTS.md` y de la skill. El website y el tracker siguen sin tests JS.
 - **Seguridad (detectado en AUTH-088, fuera de su alcance):** `next` 16.3.4 (website y backoffice) tiene 7 avisos de
@@ -2090,5 +2119,7 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
     (`docs/agent/langgraph-agent.md` §11).
 22. Servidor MCP con OAuth: PR #42 fusionada (`20359f2`). Pendiente: `mcpauth` estable cuando publique los metadatos del
     recurso, y despliegue (decisión de infraestructura).
-23. Hito 8, Parte 1 (memoria del agente): PR #44 fusionada (`84645fa`) y migración aplicada en Supabase. Siguiente: la Parte 2. La
+23. Hito 8, Parte 1 (memoria del agente): PR #44 fusionada (`84645fa`) y migración aplicada en Supabase. La
     interfaz del agente se deja para más adelante (decisión del desarrollador).
+24. Hito 8, Parte 2 (guardrails): revisar y fusionar la PR. Después, sin fecha: consulta de envíos con comprobación del titular,
+    límite de intentos por usuario y avisos (`docs/agent/agent-guardrails.md` §9).
