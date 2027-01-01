@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.agent.incidents_tool import IncidentFilters, IncidentQuery
 from app.agent.inventory_tool import StockQuery, normalize_code
+from app.agent.memory.structured import data_block
 from app.agent.tools import MAX_QUERIES
 from app.inventory_schemas import Warehouse
 
@@ -252,7 +253,7 @@ class SourceRouter:
                 model=settings.generation_model,
                 messages=[
                     {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": f"<pregunta>\n{question}\n</pregunta>"},
+                    {"role": "user", "content": data_block("pregunta", question)},
                 ],
                 tools=TOOLS,
                 # `auto` y no `required`: con `required` este modelo pide una sola función aunque hagan falta dos.
