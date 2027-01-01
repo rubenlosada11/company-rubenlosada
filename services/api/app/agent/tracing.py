@@ -6,7 +6,8 @@ las duraciones y las decisiones de routing, sin instrumentar los nodos.
 El trace no guarda el texto de la pregunta (puede llevar datos de un cliente), solo su huella y su longitud; ni el
 texto de los chunks, solo de dónde salen y su puntuación; ni el texto con el que se busca un producto o la parte
 documental de la pregunta; ni el token; ni el mensaje de las excepciones, solo su tipo. De la memoria guarda lo que ha
-pasado y los identificadores; el contenido está en sus propias tablas.
+pasado y los identificadores; el contenido está en sus propias tablas. De los guardrails, qué regla ha actuado y cuándo; ni el
+texto que la ha activado ni la respuesta que se ha rechazado.
 """
 
 import hashlib
@@ -15,13 +16,15 @@ from collections.abc import Collection, Mapping
 from datetime import UTC, datetime
 from typing import Any, Literal
 
+from app.agent.guardrails.models import refused
 from app.agent.mcp_client import FAILURES
 from app.agent.state import AgentState
 
 # 2 (Parte 2): añade `decision` y `tools`, y los estados `partial`, `not_found`, `unavailable` y `needs_details`.
 # 3 (servidor MCP): en `tools`, `error_code` sustituye a `http_status`.
 # 4 (memoria): añade `memory`.
-SCHEMA_VERSION = 4
+# 5 (guardrails): añade `guardrails`.
+SCHEMA_VERSION = 5
 
 RunStatus = Literal[
     "answered",  # todo lo que pedía la pregunta tiene respuesta
@@ -60,12 +63,21 @@ def run_status(state: AgentState) -> RunStatus:
 
 
 def _part_statuses(state: AgentState) -> set[RunStatus]:
-    """Resultado de cada cosa que pedía la pregunta."""
+    """Resultado de cada cosa que pedía la pregunta.
+
+    Sin estados propios de los guardrails: la restricción de `agent_traces` en PostgreSQL y el contrato de la API son los de
+    siempre, y lo que ha pasado está en `guardrails`.
+    """
     plan = state.get("plan")
     memory = state.get("memory")
+    guard = state.get("guard")
     parts: set[RunStatus] = set()
+    if refused(guard):
+        return {"no_context"}
     if memory and (memory["decision"] not in (None, "UNRELATED") or memory["recalled"]):
         parts.add("answered")
+    if guard and guard["replaced"]:
+        return parts | {"unavailable"}
     if plan is None:
         # Solo respondía a una propuesta de memoria o, con error, no se ha podido seguir con lo demás.
         return parts | {"unavailable"} if state.get("error") else parts
@@ -119,6 +131,14 @@ def _memory_summary(state: AgentState) -> dict[str, Any] | None:
         "violations": turn["violations"],
         "proposal_id": turn["proposal"]["id"] if turn["proposal"] else None,
     }
+
+
+def _guardrails_summary(state: AgentState) -> dict[str, Any] | None:
+    """Cómo se ha clasificado el mensaje y qué guardrails han actuado (`None` si no se llegó a clasificar)."""
+    guard = state.get("guard")
+    if not guard:
+        return None
+    return {name: guard[name] for name in ("category", "rule", "decided_by", "events")}
 
 
 def _elapsed_ms(start: float) -> float:
@@ -218,6 +238,7 @@ class TraceRecorder:
             "tools": self._tools,
             "retrieval": self._retrieval,
             "memory": _memory_summary(state),
+            "guardrails": _guardrails_summary(state),
             "answer": state.get("response") if exception is None else None,
             "error": error,
         }

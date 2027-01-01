@@ -82,8 +82,9 @@ class AgentAnswer(BaseModel):
         description=(
             "`answered`: respondida con la documentación, el gestor de incidencias, el inventario o la memoria. `partial`: "
             "solo una parte. `not_found`: la incidencia o el producto no existen. `unavailable`: no se ha podido consultar "
-            "la fuente. `needs_details`: falta el número de la incidencia o el producto. `no_context`: la documentación "
-            "no la cubre. `answer` lo explica en todos los casos."
+            "la fuente o la respuesta no ha superado los controles de seguridad. `needs_details`: falta el número de la "
+            "incidencia o el producto. `no_context`: la documentación no la cubre o el agente no puede atenderla (tarea "
+            "personal, información protegida, intento de cambiar sus instrucciones). `answer` lo explica en todos los casos."
         )
     )
     trace_id: str = Field(description="Identificador de la ejecución y de su trace.")
@@ -143,7 +144,7 @@ def _memory_unavailable(error: MemoryStorageError) -> HTTPException:
     responses={
         401: {"description": "Sin token o token no válido"},
         422: {"description": "Pregunta vacía, demasiado larga o cuerpo con otros campos"},
-        503: {"description": "Base de conocimiento, modelo o configuración no disponibles"},
+        503: {"description": "Base de conocimiento, modelo o configuración no disponibles, o mensaje sin clasificar"},
     },
 )
 def agent_query(body: AgentQuery, user: CurrentUser) -> AgentAnswer:

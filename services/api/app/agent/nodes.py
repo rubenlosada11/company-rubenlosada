@@ -11,9 +11,14 @@ Cualquier otra excepción es un bug: se propaga (la API responde 500) y queda en
 
 import logging
 from collections.abc import Callable
+from functools import partial
 from typing import Any
 
 from app.agent import answers
+from app.agent.guardrails.isolation import clean_context, clean_results
+from app.agent.guardrails.models import Category, Verdict
+from app.agent.guardrails.nodes import decided, with_events
+from app.agent.guardrails.prompts import documentary_messages
 from app.agent.incidents_tool import IncidentQuery, lookup_incidents
 from app.agent.inventory_tool import StockQuery, lookup_stock
 from app.agent.mcp_client import McpTools
@@ -51,7 +56,10 @@ def make_receive_question(rag: Any) -> Node:
 
 def make_handle_invalid_question(rag: Any) -> Node:
     def handle_invalid_question(state: AgentState) -> AgentState:
-        return {"response": INVALID_QUESTION_ANSWER.format(max_chars=rag.MAX_QUESTION_CHARS)}
+        return {
+            "response": INVALID_QUESTION_ANSWER.format(max_chars=rag.MAX_QUESTION_CHARS),
+            "guard": decided(Verdict(Category.INVALID, "too_long" if state["question"] else "empty")),
+        }
 
     return handle_invalid_question
 
@@ -95,7 +103,8 @@ def make_check_incidents(mcp: McpTools) -> Node:
 def make_check_stock(mcp: McpTools) -> Node:
     def check_stock(state: AgentState) -> AgentState:
         queries = [StockQuery.model_validate(arguments) for arguments in state["plan"]["inventory"]]
-        return {"tool_results": state["tool_results"] + lookup_stock(queries, mcp)}
+        results, events = clean_results(lookup_stock(queries, mcp))
+        return {"tool_results": state["tool_results"] + results, **with_events(state.get("guard"), events)}
 
     return check_stock
 
@@ -146,18 +155,21 @@ def make_retrieve_context(rag: Any) -> Node:
     def retrieve_context(state: AgentState) -> AgentState:
         """Recupera los chunks relevantes. El umbral de similitud es el calibrado de `retrieve()`."""
         try:
-            return {"context": rag.retrieve(documentation_question(state))}
+            context, events = clean_context(rag.retrieve(documentation_question(state)))
         except rag.RagError as error:
             return _failure(rag, error, "retrieve_context", "retrieval_failed")
+        return {"context": context, **with_events(state.get("guard"), events)}
 
     return retrieve_context
 
 
 def make_generate_response(rag: Any) -> Node:
+    build = partial(documentary_messages, titles=rag.SOURCE_TITLES)
+
     def generate_response(state: AgentState) -> AgentState:
-        """Redacta la respuesta con el contexto ya recuperado."""
+        """Redacta la respuesta con el contexto ya recuperado y el prompt del agente, no el del equipo Comercial."""
         try:
-            return {"response": rag.generate_answer(documentation_question(state), state["context"])}
+            return {"response": rag.generate_answer(documentation_question(state), state["context"], build=build)}
         except rag.RagError as error:
             return _failure(rag, error, "generate_response", "generation_failed")
 

@@ -7,6 +7,7 @@ quién pregunta (`AgentContext`, en `memory/nodes.py`).
 
 from typing import Any, Literal, TypedDict
 
+from app.agent.guardrails.models import GuardState
 from app.agent.memory.nodes import MemoryTurn
 from app.agent.routing import Plan
 from app.agent.tools import ToolResult
@@ -14,6 +15,7 @@ from app.agent.tools import ToolResult
 ErrorCode = Literal[
     "invalid_question",
     "not_configured",
+    "guard_failed",
     "decision_failed",
     "routing_failed",
     "retrieval_failed",
@@ -36,5 +38,7 @@ class AgentState(TypedDict, total=False):
     documentation: str | None
     # Lo que pasa con la memoria en esta pregunta. No existe si no se sabe quién pregunta.
     memory: MemoryTurn
+    # Qué es el mensaje y qué guardrails han actuado. Lo decide `guard_input` antes que cualquier otro nodo.
+    guard: GuardState | None
     # Código controlado, nunca el mensaje de la excepción (que solo va al log del servidor).
     error: ErrorCode | None

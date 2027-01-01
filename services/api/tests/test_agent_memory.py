@@ -16,6 +16,7 @@ from app.agent.memory.structured import MemoryModelError
 from app.agent.routing import RoutingError
 from app.agent.service import SupportAgent
 
+from tests.guardrails_double import make_guard
 from tests.mcp_double import answering, broken
 from tests.memory_double import APPROVE, CORRECTION, REJECT, RULE, Clock, make_memory, memorable
 from tests.test_agent import DOCUMENTATION, QUESTION, FakeRag, plan
@@ -91,7 +92,9 @@ def build(clock, store):
                 raise decision
             return decision
 
-        agent = SupportAgent(rag or FakeRag(), router=router, mcp=mcp or answering(INCIDENT), memory=memory)
+        agent = SupportAgent(
+            rag or FakeRag(), router=router, mcp=mcp or answering(INCIDENT), memory=memory, guard=make_guard()
+        )
         agent.memory = memory
         return agent
 
@@ -121,10 +124,12 @@ def test_approved_cycle(chat, store, build):
     assert first.memory["proposal"]["content"] == RULE and contents(store) == []
     assert chat.path == [
         "receive_question",
+        "guard_input",
         "resolve_proposal",
         "recall_memories",
         "select_sources",
         "acknowledge_statement",
+        "guard_output",
         "self_evaluate",
         "finalize_response",
     ]
@@ -132,7 +137,7 @@ def test_approved_cycle(chat, store, build):
     second = chat.say("Sí")
     assert second.answer == f"Guardado en tu memoria, hasta el 30/06/2027:\n\n> {RULE}"
     assert (second.status, second.memory["decision"], second.memory["outcome"]) == ("answered", "APPROVE", "committed")
-    assert chat.path == ["receive_question", "resolve_proposal", "finalize_response"]
+    assert chat.path == ["receive_question", "guard_input", "resolve_proposal", "finalize_response"]
     assert contents(store) == [RULE]
 
     # Otra conversación y otro agente (como tras reiniciar): lo recordado se ve en la respuesta, aparte de la documentación.
