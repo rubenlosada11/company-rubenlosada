@@ -6,7 +6,7 @@
 
 ## Estado actual (resumen)
 
-- **Rama de trabajo:** `feature/rfp-intake` (Hito 9, Parte 1); último trabajo fusionado, PR #48 (`main` @ `69e8f90`).
+- **Rama de trabajo:** ninguna abierta aparte del cierre del Hito 9, Parte 1; último trabajo fusionado, PR #49 (`main` @ `38ae567`).
 - **Hito 9, Parte 1 — Flujo agéntico de RFPs: recepción y enrutamiento** (BRIEFING
   [`CONTEXT-agentic-workflows.es.md`](../CONTEXT-agentic-workflows.es.md)): Ventas sube una RFP en PDF al backoffice (`/rfps`) y en
   menos de un minuto sabe si lo es, qué pide el cliente, qué tiene que pedir a cada departamento y a quién, y qué falta por
@@ -14,7 +14,7 @@
   ([`data/pipelines/rfp_intake/`](../data/pipelines/rfp_intake/)): conversión a Markdown, clasificación, metadatos, reparto,
   departamentos en paralelo y síntesis. Todo queda en cuatro tablas de PostgreSQL, con un handoff versionado para la Parte 2.
   Probado con los tres PDF de muestra y el modelo real, en local, en Docker Compose y con las tablas en Supabase (migración
-  aplicada). **Pendiente:** revisión y fusión de la PR #49. Diseño, pruebas y limitaciones:
+  aplicada). **PR #49 fusionada** (`38ae567`, 2027-01-02). Diseño, pruebas y limitaciones:
   [`docs/agentic-workflows/rfp-intake.md`](../docs/agentic-workflows/rfp-intake.md).
 - **Hito 8, Parte 2 — Aseguramiento del agente: harness y guardrails** (SEC-114; BRIEFING
   [`CONTEXT-harnessing.es.md`](../CONTEXT-harnessing.es.md)): el mismo agente clasifica cada mensaje antes de tocar la memoria,
@@ -2014,6 +2014,7 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
 - **Corregido al probar en Docker:** una vez, el modelo respondió «Fecha límite de la propuesta» en vez de la fecha y el resumen
   decía que no había fecha. Ahora el código pone la fecha validada o la cita.
 - **Sin verificar:** producción, donde el Compose no tiene Redis ni worker.
+- **Cierre:** PR #49 fusionada (`38ae567`). Hito registrado en `docs/hitos.md` y en la página de hitos del backoffice.
 
 ## Trabajo pendiente
 
@@ -2165,7 +2166,6 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
     interfaz del agente se deja para más adelante (decisión del desarrollador).
 24. Hito 8, Parte 2 (guardrails): PR #46 fusionada (`1d7236f`). Pendiente, sin fecha: consulta de envíos con comprobación del titular,
     límite de intentos por usuario y avisos (`docs/agent/agent-guardrails.md` §9).
-25. Hito 9, Parte 1 (RFPs): PR #49 por revisar y fusionar. Para usarlo en Docker, copiar las cuatro variables del RAG al `.env` de
-    la raíz y reconstruir la imagen. Después de fusionar, actualizar `docs/hitos.md` y
-    `uis/backoffice/lib/data/milestones.ts`. Siguiente: Parte 2, que parte del handoff
+25. Hito 9, Parte 1 (RFPs): PR #49 fusionada (`38ae567`). Para usarlo en Docker, copiar las cuatro variables del RAG al `.env` de
+    la raíz y reconstruir la imagen. Siguiente, cuando lo pida el desarrollador: Parte 2, que parte del handoff
     (`docs/agentic-workflows/rfp-intake.md` §7).

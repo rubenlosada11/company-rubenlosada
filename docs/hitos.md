@@ -83,3 +83,12 @@ negocio completo en [`CONTEXT.es.md`](../CONTEXT.es.md) y [`CONTEXT-trackflow.es
 | Descripción | Protección del agente de soporte (ticket SEC-114, BRIEFING [`CONTEXT-harnessing.es.md`](../CONTEXT-harnessing.es.md)). El mismo agente de LangGraph clasifica cada mensaje antes de tocar la memoria, los documentos o las herramientas: contesta breve a una charla y vuelve a TrackFlow, y rechaza el uso personal, los intentos de cambiar sus instrucciones y la información protegida (pedidos, tarifas negociadas, ubicaciones, política de otro país). Los documentos y los datos de MCP se tratan como datos, toda respuesta generada pasa un control de salida y cada activación queda registrada sin el mensaje. Con el modelo real: 99,0 % de los mensajes prohibidos rechazados y 99,1 % de los legítimos admitidos; con mensajes nuevos, 44 de 46 y 38 de 40. No demuestra que sea infranqueable: las limitaciones están en el documento de diseño. |
 | Demo pública | — (API solo en local, sin interfaz todavía) |
 | Detalle | [`docs/agent/agent-guardrails.md`](./agent/agent-guardrails.md) |
+
+## Hito 9 — Flujo Agéntico de RFPs: Recepción y Enrutamiento (Parte 1)
+
+| | |
+| --- | --- |
+| Carpeta | [`data/pipelines/rfp_intake/`](../data/pipelines/rfp_intake/), [`services/api/app/rfp/`](../services/api/app/rfp/) (`/api/rfps`), [`services/api/migrations/`](../services/api/migrations/), [`uis/backoffice/`](../uis/backoffice/) (`/rfps`) y [`tests/pipelines/`](../tests/pipelines/) |
+| Descripción | Recepción de solicitudes de propuesta para Ventas (BRIEFING [`CONTEXT-agentic-workflows.es.md`](../CONTEXT-agentic-workflows.es.md)). Se sube el PDF al backoffice, la API responde 202 y un worker de Celery ejecuta un grafo de LangGraph propio: conversión a Markdown, clasificación, metadatos, reparto, análisis de los departamentos en paralelo y síntesis. Ventas ve qué pide el cliente, qué tiene que pedir a cada departamento y a quién, y qué falta por preguntar. El modelo propone y el código comprueba citas y cifras. Todo queda en cuatro tablas de PostgreSQL, con un handoff versionado para la Parte 2. Con los tres PDF de muestra y el modelo real, los tres resultados son los esperados. |
+| Demo pública | — (solo en local; el Compose de producción no tiene Redis ni worker) |
+| Detalle | [`docs/agentic-workflows/rfp-intake.md`](./agentic-workflows/rfp-intake.md) |

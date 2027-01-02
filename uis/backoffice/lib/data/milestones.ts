@@ -80,4 +80,12 @@ export const MILESTONES: readonly Milestone[] = [
       "El agente de soporte clasifica cada mensaje antes de actuar: vuelve a TrackFlow tras una charla y rechaza el uso personal, los intentos de cambiar sus instrucciones y la información protegida. Trata los documentos y los datos de las herramientas como datos, revisa sus respuestas y registra cada activación.",
     paths: ["services/api/", "data/eval/agent/", "docs/agent/"],
   },
+  {
+    number: 9,
+    name: "Flujo Agéntico de RFPs: Recepción y Enrutamiento (Parte 1)",
+    status: "delivered", // PR #49 fusionada en main el 2027-01-02
+    summary:
+      "Ventas sube una solicitud de propuesta en PDF y ve qué pide el cliente, qué tiene que pedir a cada departamento y a quién, y qué falta por preguntar. Lo analiza en segundo plano un grafo de agentes que trabaja por departamentos y deja cada dato con su cita.",
+    paths: ["data/pipelines/", "services/api/", "uis/backoffice/", "docs/agentic-workflows/"],
+  },
 ];
