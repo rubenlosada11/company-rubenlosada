@@ -48,6 +48,9 @@ services:
       # RAG (Hito 7): POST /knowledge/query importa query() de data/pipelines/rag.py, y la indexación
       # (`docker compose exec -w /app backend python -m data.process.rag`) lee docs/company-knowledge-base/. Solo lectura.
       - ./data:/app/data:ro
+      # RFP (Hito 9): POST /api/rfps guarda aquí el PDF y el worker lo lee. Es la única carpeta de data/ en la que
+      # escribe la API; el resto sigue en solo lectura.
+      - ./data/raw/rfps:/app/data/raw/rfps
       - ./docs/company-knowledge-base:/app/docs/company-knowledge-base:ro
     depends_on:
       redis:

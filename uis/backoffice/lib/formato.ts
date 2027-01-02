@@ -24,6 +24,13 @@ export function media(valor: number | null): string {
   return valor === null ? "—" : DOS_DECIMALES.format(valor);
 }
 
+const FECHA_HORA = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" });
+
+/** Fecha y hora en la zona del navegador: "3 ene 2027, 10:15". */
+export function fechaHora(iso: string): string {
+  return FECHA_HORA.format(new Date(iso));
+}
+
 export function tamanoFichero(bytes: number): string {
   return bytes < 1024 ? `${bytes} B` : `${UN_DECIMAL.format(bytes / 1024)} KB`;
 }

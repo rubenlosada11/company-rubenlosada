@@ -11,6 +11,13 @@ Each subfolder or file under `data/pipelines/` should represent **one pipeline o
 
 ## Current pipelines
 
+### RFP intake and routing (Milestone 9, Part 1)
+
+[`rfp_intake/`](./rfp_intake/): LangGraph graph that turns an RFP PDF into Markdown, decides whether it is a client request,
+extracts its metadata, routes it only to the departments it needs and consolidates what Sales must ask each of them. The
+`rfp.process_ticket` Celery task runs it when a PDF is uploaded in the backoffice (`/rfps`); results go to the `rfp_*` tables.
+Design (in Spanish): [`docs/agentic-workflows/rfp-intake.md`](../../docs/agentic-workflows/rfp-intake.md).
+
 ### RAG knowledge base — retrieval and generation (Milestone 7)
 
 [`rag.py`](./rag.py): `retrieve()` (Qdrant search + similarity threshold), `generate_answer()` (sales-voice prompt +

@@ -47,6 +47,21 @@ Cada subcarpeta o archivo dentro de `data/pipelines/` debe representar **un pipe
 - **Diseño:** [`docs/rag/rag-design.md`](../../docs/rag/rag-design.md). **Tests:**
   `uv run --project services/api python -m pytest tests/pipelines/test_rag.py -v` desde la raíz.
 
+### Recepción y enrutamiento de RFPs (Hito 9, Parte 1)
+
+- **Carpeta:** [`rfp_intake/`](./rfp_intake/) — grafo de LangGraph que convierte una RFP en PDF a Markdown, decide si es una
+  solicitud de un cliente, extrae sus metadatos, la reparte solo entre los departamentos necesarios y consolida qué debe pedir
+  Ventas a cada uno. Es independiente del agente de soporte.
+- **Origen → destino:** `data/raw/rfps/` → `data/process/rfps/` (Markdown) y las tablas `rfp_*` de `DATABASE_URL`.
+- **Ejecución:** no tiene línea de comandos. La lanza la tarea de Celery `rfp.process_ticket` al subir un PDF en el backoffice
+  (`/rfps`). Las tablas y los contratos están en [`services/api/app/rfp/`](../../services/api/app/rfp/).
+- **Diseño:** [`docs/agentic-workflows/rfp-intake.md`](../../docs/agentic-workflows/rfp-intake.md). **Tests** (sin red), desde la
+  raíz:
+
+  ```powershell
+  uv run --project services/api python -m pytest tests/pipelines/test_rfp_document.py tests/pipelines/test_rfp_agents.py tests/pipelines/test_rfp_graph.py
+  ```
+
 ### Predicción de ventas — modelo de regresión (Random Forest)
 
 - **Carpeta:** [`sales_forecast/`](./sales_forecast/) — entorno uv propio (`pyproject.toml` + `uv.lock`) y

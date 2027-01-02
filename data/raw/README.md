@@ -15,6 +15,10 @@ This folder is intended for **raw data** related to the company: dumps, exports,
   [`scripts/nightly_export.py`](../../scripts/nightly_export.py). Audit/recovery backup only: no pipeline reads it.
   Never overwritten; contains user and session pseudonyms (not committed).
 
+- `rfps/<ticket_id>.pdf` — requests for proposal (RFPs) uploaded from the backoffice, exactly as received (Milestone 9). **Client
+  documents.** Never overwritten; deleting one makes it impossible to retry its analysis. Design (in Spanish):
+  [`docs/agentic-workflows/rfp-intake.md`](../../docs/agentic-workflows/rfp-intake.md).
+
 ## Versioned datasets
 
 - `trackflow_sales.csv` — TrackFlow monthly consolidated revenue, 2016-01 to 2025-12 (120 rows). Origin: the official

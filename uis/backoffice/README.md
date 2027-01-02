@@ -5,7 +5,10 @@ Tech y el estado de los hitos del proyecto **a partir del contexto de empresa** 
 proveedores** (ruta `/proveedores`), el **analizador de incidencias** de CX (ruta `/incidencias`), el **gestor de
 incidencias** (rutas `/gestor-incidencias` y `/gestor-incidencias/nueva`) y la **gestión de inventario** del Hito 5
 (rutas `/inventory/…`, ver [Inventario](#qué-muestran-las-rutas-inventory)) y el **dashboard de desempeño semanal** del
-Hito 6 (ruta `/reporting`, ver [Desempeño semanal](#qué-muestra-la-ruta-reporting)), estos cinco conectadosHito 6 (ruta `/reporting`, ver [Desempeño semanal](#qué-muestra-la-ruta-reporting)) y la **base de conocimiento comercial** del Hito 7 (ruta `/conocimiento`, ver [Base de conocimiento](#qué-muestra-la-ruta-conocimiento)), estos seis conectados a la API [`services/api`](../../services/api/README.md). **Se entra con login** (ruta `/login`) o creando
+Hito 6 (ruta `/reporting`, ver [Desempeño semanal](#qué-muestra-la-ruta-reporting)), la **base de conocimiento comercial**
+del Hito 7 (ruta `/conocimiento`, ver [Base de conocimiento](#qué-muestra-la-ruta-conocimiento)) y las **solicitudes de
+propuesta** del Hito 9 (rutas `/rfps` y `/rfps/[ticketId]`, ver
+[Solicitudes de propuesta](#qué-muestran-las-rutas-rfps-y-rfpsticketid)), estos siete conectados a la API [`services/api`](../../services/api/README.md). **Se entra con login** (ruta `/login`) o creando
 una cuenta (ruta `/register`), con un token JWT; cada usuario edita sus datos de contacto en `/account/profile`, cambia
 su contraseña en `/account/change-password` y, si la olvida, la recupera por email desde `/forgot-password` (ver
 [Acceso](#acceso-login-registro-perfil-y-contraseña)).
@@ -188,6 +191,23 @@ conserva la pregunta para reintentar y aviso de que las respuestas las genera un
 [`lib/knowledge.ts`](./lib/knowledge.ts) (tests en `lib/knowledge.test.ts`). Diseño:
 [`docs/rag/rag-design.md`](../../docs/rag/rag-design.md#8-api-y-ui).
 
+## Qué muestran las rutas `/rfps` y `/rfps/[ticketId]`
+
+**Hito 9, Parte 1.** Recepción de solicitudes de propuesta (RFP) para el equipo de Miguel Torres (BRIEFING
+[`CONTEXT-agentic-workflows.es.md`](../../CONTEXT-agentic-workflows.es.md)). Se sube un PDF y la API lo analiza en segundo plano.
+
+| Función | Llamada a la API |
+| --- | --- |
+| Seleccionar o arrastrar un PDF (hasta 10 MB, comprobado antes de enviar) y confirmación con enlace a su análisis | `POST /api/rfps` (`multipart/form-data`, campo `file`) |
+| Listado paginado: identificador, documento, cliente, fecha, estado y clasificación | `GET /api/rfps` (cada 5 s, solo si hay algo en marcha) |
+| Detalle: fases completadas mientras se analiza; después, resumen, acciones para Ventas, una ficha por departamento con su responsable, lo que falta, contradicciones, metadatos y métricas; o el motivo del descarte | `GET /api/rfps/{ticket_id}` (cada 2,5 s hasta que termina) |
+| «Reintentar el análisis», si falló o se quedó parado | `POST /api/rfps/{ticket_id}/retry` |
+
+El sondeo ([`lib/poller.ts`](./lib/poller.ts) y [`lib/usePolling.ts`](./lib/usePolling.ts)) hace una sola petición a la vez, se
+detiene al terminar o al salir de la página, espera cada vez más si la red falla y descarta las respuestas antiguas. Piezas:
+[`components/rfps/`](./components/rfps/), [`lib/rfps.ts`](./lib/rfps.ts) (tests en `lib/rfps.test.ts` y `lib/poller.test.ts`) y
+[`types/rfps.ts`](./types/rfps.ts). Diseño: [`docs/agentic-workflows/rfp-intake.md`](../../docs/agentic-workflows/rfp-intake.md).
+
 ## Qué ocurre cuando algo falla
 
 Todas las pantallas que llaman a la API muestran un mensaje en español, sin códigos HTTP ni detalles técnicos, y una
@@ -214,6 +234,7 @@ backoffice/
 │   │   ├── incidencias/page.tsx  # ruta `/incidencias`
 │   │   ├── gestor-incidencias/page.tsx        # ruta `/gestor-incidencias` (resumen + listado)
 │   │   ├── gestor-incidencias/nueva/page.tsx  # ruta `/gestor-incidencias/nueva` (formulario)
+│   │   ├── rfps/         # `/rfps` (subida y listado) y `/rfps/[ticketId]` (análisis)
 │   │   ├── inventory/    # `/inventory` (→ products), products/, orders/ (historial), orders/inbound/, orders/outbound/
 │   │   ├── account/profile/page.tsx  # ruta `/account/profile`
 │   │   └── account/change-password/page.tsx  # ruta `/account/change-password` (AUTH-03)
@@ -221,9 +242,11 @@ backoffice/
 │   └── globals.css       # + animaciones del login (ruta y entrada)
 ├── components/           # Sidebar, Topbar, NavLink (cliente: enlace activo), Overview, Explorer (cliente: filtros),
 │   │                     # AreaCard, Milestones, PageSection, StatCard, Badge, ErrorPanel (pantallas de error y 404),
-│   │                     # SupplierDirectory, SupplierForm, SupplierRow (cliente: directorio de proveedores)
-│   ├── incidencias/      # AnalizadorIncidencias (cliente), SelectorCsv (cliente), ResultadosAnalisis, ListaBarras,
-│   │                     # TablaCruce, TablaSatisfaccion, RegistrosInvalidos
+│   │                     # SupplierDirectory, SupplierForm, SupplierRow (cliente: directorio de proveedores),
+│   │                     # SelectorFichero (cliente: elegir o arrastrar un fichero; lo usan incidencias/ y rfps/)
+│   ├── incidencias/      # AnalizadorIncidencias (cliente), ResultadosAnalisis, ListaBarras, TablaCruce,
+│   │                     # TablaSatisfaccion, RegistrosInvalidos
+│   ├── rfps/             # RfpInbox, RfpUpload, RfpList, RfpTicketView, RfpProgress, RfpResultView, TicketStatusBadge, Quote
 │   ├── gestor-incidencias/  # IncidentForm, IncidentDashboard, IncidentSummary, IncidentList (cliente), IncidentRow
 │   ├── inventory/        # ProductList, InboundForm, OutboundForm, MovementHistory (cliente), formParts (selector de
 │   │                     # producto, ficha de stock, useProducts, useProductStock), StockBadge, InventoryHeader
@@ -245,10 +268,12 @@ backoffice/
 │   ├── incidencias.ts    # subida del CSV (FormData) y descarga de results.csv (blob)
 │   ├── incidents.ts      # gestor: llamadas a /api/incidents, validación del formulario y mensajes de error
 │   ├── inventory.ts      # inventario: inventoryApi (/inventory), umbrales de stock, validaciones y errores
+│   ├── rfps.ts           # solicitudes de propuesta: llamadas a /api/rfps, validación del PDF y textos de los estados
+│   ├── poller.ts, usePolling.ts  # sondeo de la API: una petición a la vez, parada y espera creciente ante errores
 │   ├── formato.ts        # formato es-ES del analizador (enteros, porcentajes, medias, semanas ISO)
 │   └── nav.ts
 ├── types/                # index.ts (BusinessArea, Initiative, Milestone, Supplier…), incidencias.ts (analizador),
-│                         # incidents.ts (gestor), inventory.ts (inventario) y auth.ts (usuario y token)
+│                         # incidents.ts (gestor), inventory.ts (inventario), rfps.ts (RFP) y auth.ts (usuario y token)
 ├── .env.example          # NEXT_PUBLIC_API_BASE_URL y NEXT_PUBLIC_INVENTORY_API_URL
 └── public/logo/          # logo (copiado de uis/landing)
 ```
@@ -312,7 +337,8 @@ sesión, reglas y errores de autenticación (AUTH-088), validación y formato de
 capa del inventario (`lib/inventory.test.ts`: peticiones con Bearer, URL, cuerpos, 400/401/403/404/422/500, error de
 red, respuestas vacías e inesperadas, umbrales y validaciones; Hito 5) y la del dashboard de desempeño
 (`lib/weeklyPerformance.test.ts`: endpoint y `week_start`, 404 = semana sin calcular, errores sin detalles técnicos,
-semanas ISO en UTC, formato y unidades, agrupación por almacén, evolución; Hito 6). Plan,
+semanas ISO en UTC, formato y unidades, agrupación por almacén, evolución; Hito 6), y las solicitudes de propuesta
+(`lib/rfps.test.ts` y `lib/poller.test.ts`: peticiones, validación del PDF, textos de los estados y sondeo; Hito 9). Plan,
 casos y resultados en [`TESTING.md`](../../TESTING.md). Las pruebas en navegador se ejecutan fuera del repo (Edge +
 `playwright-core`) y se registran en la documentación de cada función (p. ej.
 [`docs/pruebas-analizador-incidencias.md`](../../docs/pruebas-analizador-incidencias.md),
@@ -339,6 +365,7 @@ node ../../.agents/skills/validate-delivery/scripts/check-route.mjs http://local
 node ../../.agents/skills/validate-delivery/scripts/check-route.mjs http://localhost:3002/inventory/orders/outbound --expect "Comprobando tu sesión"
 node ../../.agents/skills/validate-delivery/scripts/check-route.mjs http://localhost:3002/inventory/orders --expect "Comprobando tu sesión"
 node ../../.agents/skills/validate-delivery/scripts/check-route.mjs http://localhost:3002/reporting --expect "Comprobando tu sesión"
+node ../../.agents/skills/validate-delivery/scripts/check-route.mjs http://localhost:3002/rfps --expect "Comprobando tu sesión"
 ```
 
 ## Pendiente / fuera de alcance

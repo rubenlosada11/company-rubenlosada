@@ -1,6 +1,6 @@
 # TrackFlow API — Proveedores, incidencias e inventario
 
-API de TrackFlow con cuatro módulos, protegidos con autenticación JWT:
+API de TrackFlow con cinco módulos, protegidos con autenticación JWT:
 
 - **Directorio de proveedores** (`/suppliers`): el registro centralizado que sustituye a las hojas de cálculo de Carlos
   Vega (Carrier Operations) y Ana Whitfield (Warehouse Operations) y unifica los mercados de USA y España. Fuente de
@@ -16,6 +16,8 @@ API de TrackFlow con cuatro módulos, protegidos con autenticación JWT:
   stock, con el stock calculado siempre por almacén. Base SQL con **SQLModel** (SQLite en local; PostgreSQL/Supabase
   con `DATABASE_URL`). Fuente de verdad: [`CONTEXT-gestor-inventario.es.md`](../../CONTEXT-gestor-inventario.es.md).
   Ver [Inventario](#inventario-hito-5) y la documentación completa en [`docs/inventario.md`](../../docs/inventario.md).
+- **Solicitudes de propuesta (Hito 9)** (`/api/rfps`): recibe una RFP en PDF, la analiza en segundo plano y dice a Ventas qué
+  pedir a cada departamento. Ver [Solicitudes de propuesta](#solicitudes-de-propuesta-rfp-hito-9).
 - **Autenticación** (`/auth`, `/users`, `/profiles`): usuarios y perfiles en TinyDB, login con JWT Bearer y protección
   de rutas. Ver [Autenticación](#autenticación) y la documentación completa en
   [`docs/autenticacion.md`](../../docs/autenticacion.md).
@@ -573,6 +575,26 @@ privados de cada usuario: `GET /agent/memories`, `GET /agent/memories/audit` (re
   tests/test_agent_endpoint.py`. Los de la memoria, `tests/test_agent_memory*.py`. Diseño, tools, formato del trace y evals:
   [`docs/agent/langgraph-agent.md`](../../docs/agent/langgraph-agent.md).
 
+## Solicitudes de propuesta (RFP, Hito 9)
+
+`POST /api/rfps` (router [`app/routes/rfps.py`](./app/routes/rfps.py), con login) recibe un PDF de hasta 10 MB en el campo `file`,
+lo guarda en `data/raw/rfps/`, abre un ticket, encola el análisis y responde 202 con el `ticket_id`. El análisis lo ejecuta el
+worker de Celery (tarea `rfp.process_ticket`) con el grafo de [`data/pipelines/rfp_intake/`](../../data/pipelines/rfp_intake/).
+
+| Endpoint | Para qué |
+| --- | --- |
+| `GET /api/rfps` | Listado, de la más reciente a la más antigua (`limit`, `offset`) |
+| `GET /api/rfps/{ticket_id}` | Estado (`analizando`, `descartado` o `analisis_completo`), pasos y resultado |
+| `POST /api/rfps/{ticket_id}/retry` | Continúa un análisis que falló o se quedó parado. 409 si no procede |
+
+- **Tablas:** cuatro, `rfp_*`, en `DATABASE_URL`. En SQLite se crean solas; en Supabase, aplica antes
+  [`migrations/20270102120000_rfp_intake.sql`](./migrations/20270102120000_rfp_intake.sql). Sin ella, estas rutas responden 503 y
+  el resto de la API funciona igual.
+- **Configuración:** la del RAG y la de Celery; ninguna variable nueva. La API y el worker comparten disco. Con Docker,
+  las variables del RAG van en el `.env` de la raíz ([guía](../../docs/agentic-workflows/rfp-intake.md#docker)).
+- **Tests:** `uv run pytest tests/rfp`; con un PostgreSQL local y la migración, `RFP_TEST_DATABASE_URL`. Diseño, contrato del
+  resultado y recuperación ante fallos: [`docs/agentic-workflows/rfp-intake.md`](../../docs/agentic-workflows/rfp-intake.md).
+
 ## Procesos en segundo plano (job runner)
 
 [`app/jobs/job_runner.py`](./app/jobs/job_runner.py) registra las ejecuciones de los procesos en segundo plano en la
@@ -624,6 +646,7 @@ funcionando con un token válido.
 | [`tests/backoffice/`](./tests/backoffice/) | API-042: un módulo por endpoint de proveedores (6) y del gestor de incidencias (5), llamando a las funciones del router |
 | [`tests/reporting/`](./tests/reporting/) | Pipeline de desempeño semanal: semanas ISO, cada subflow por separado (extract, validate, aggregate, load), flow (idempotencia, autorreparación, ejecuciones fallidas y abandonadas, concurrencia, origen sin cambios), línea de comandos y endpoints (el `POST` encola: 202 y resultado en `GET /tasks/{id}`); `test_postgres.py`, opcional, contra un PostgreSQL local (`REPORTING_TEST_DATABASE_URL`) |
 | [`tests/tasks/`](./tests/tasks/) | DEV-55, tareas asíncronas: configuración de Celery y backoff, ciclo de vida (reintentos, fallos definitivos, límites de tiempo, expiración, logs JSON), DLQ (idempotencia, censura de secretos) y `GET /tasks`. Opcionales: `test_dead_letters_postgres.py` (`TASKS_TEST_DATABASE_URL`) y `test_e2e_docker.py` (API, Redis, worker y PostgreSQL reales; `ASYNC_E2E_*`) |
+| [`tests/rfp/`](./tests/rfp/) | Hito 9, solicitudes de propuesta: endpoints (subida, ficheros no válidos, listado, detalle, reintento, 401/404/409/503 y respuestas sin datos internos), tarea (reintentos, DLQ, mensajes repetidos o caducados, límite de tiempo), tablas iguales a la migración y ficheros en disco; `test_postgres.py`, opcional (`RFP_TEST_DATABASE_URL`). Los del grafo están en [`tests/pipelines/`](../../tests/pipelines/) |
 
 ## Gestión de errores
 
@@ -712,6 +735,7 @@ services/api/
 │   ├── seed_inventory.py # `uv run seed-inventory [email]`
 │   ├── telemetry/        # captura, almacenamiento y reporte técnico de la telemetría
 │   ├── agent/            # agente de soporte con LangGraph: grafo, enrutamiento, tools de solo lectura, memoria y traces
+│   ├── rfp/              # solicitudes de propuesta: contratos, tablas, ficheros, persistencia y respuestas de la API
 │   ├── rag_pipeline.py   # carga perezosa de data/pipelines/rag.py (la usan /knowledge y /agent)
 │   ├── reporting/        # pipeline de desempeño semanal: weeks, extract, validate, aggregate, load, runs, flow, CLI
 │   ├── jobs/             # job runner de los procesos en segundo plano (job_runs); la API no lo importa
@@ -727,9 +751,10 @@ services/api/
 │       ├── inventory.py  # /inventory (SKUs y movimientos de stock)
 │       ├── knowledge.py  # /knowledge (RAG: llama a query() de data/pipelines/rag.py)
 │       ├── agent.py      # /agent (ejecuta el grafo de app/agent/)
+│       ├── rfps.py       # /api/rfps (recepción de RFP; el análisis lo hace el worker)
 │       ├── telemetry.py  # /telemetry (recepción de eventos y reporte técnico)
 │       └── reporting.py  # /reporting (reporte semanal y ejecuciones del pipeline)
-├── migrations/           # SQL versionado para PostgreSQL/Supabase (telemetría, reporting, job_runs, task_dead_letters, agent_traces y agent_memory)
+├── migrations/           # SQL versionado para PostgreSQL/Supabase (telemetría, reporting, job_runs, task_dead_letters, agent_traces, agent_memory y rfp_intake)
 ├── tests/
 └── db/                   # base local (ignorada en git)
 ```

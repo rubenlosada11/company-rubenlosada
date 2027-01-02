@@ -18,6 +18,10 @@ scripts/results.csv
 data/raw/prefect-results/
 data/eval/weekly_performance/
 
+# RFP recibidas por el backoffice (services/api/app/rfp/files.py): PDF originales y su Markdown. Son documentos de clientes.
+data/raw/rfps/
+data/process/rfps/
+
 # Proceso nocturno de telemetría (scripts/nightly_export.py): copia diaria de telemetry_events en CSV (contiene
 # seudónimos de usuario y de sesión) y sus temporales de escritura. Backup de auditoría, no código.
 data/raw/telemetry_*.csv
