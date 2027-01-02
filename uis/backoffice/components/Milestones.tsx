@@ -11,7 +11,7 @@ export function Milestones() {
     >
       <ol className="space-y-3">
         {MILESTONES.map((milestone) => (
-          <li key={milestone.number} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <li key={milestone.name} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <h3 className="font-heading text-lg text-slate-900">
                 Hito {milestone.number} — {milestone.name}
