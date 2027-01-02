@@ -67,9 +67,17 @@ export const MILESTONES: readonly Milestone[] = [
   {
     number: 8,
     name: "Memoria y Auto-mejora de Agentes (Parte 1)",
-    status: "delivered", // PR #44 fusionada en main el 2027-01-01; la Parte 2 está pendiente
+    status: "delivered", // PR #44 fusionada en main el 2027-01-01
     summary:
       "El agente de soporte recuerda entre conversaciones las correcciones de cada usuario, solo si las aprueba de forma expresa: autoevaluación, propuesta, registro de auditoría, caducidad y datos prohibidos bloqueados por código.",
+    paths: ["services/api/", "data/eval/agent/", "docs/agent/"],
+  },
+  {
+    number: 8,
+    name: "Aseguramiento de Agentes: Harness y Guardrails (Parte 2)",
+    status: "delivered", // PR #46 fusionada en main el 2027-01-02
+    summary:
+      "El agente de soporte clasifica cada mensaje antes de actuar: vuelve a TrackFlow tras una charla y rechaza el uso personal, los intentos de cambiar sus instrucciones y la información protegida. Trata los documentos y los datos de las herramientas como datos, revisa sus respuestas y registra cada activación.",
     paths: ["services/api/", "data/eval/agent/", "docs/agent/"],
   },
 ];
