@@ -139,6 +139,29 @@ def test_metadata_of_the_informal_email():
     assert metadata.service_start.text == "Hacia el 24 de agosto" and metadata.service_start.value is None
 
 
+def test_a_field_name_instead_of_the_date_or_the_budget_does_not_hide_them():
+    """El modelo real respondió «Fecha límite de la propuesta» como texto de la fecha, y el resumen decía que no había fecha."""
+    deadline = quoted("Proposal Due Date: August 28, 2026", "B06", text="Fecha límite de la propuesta", iso_date="2026-08-28")
+    answers = changed(modaviva_answers(), "metadata", proposal_deadline=deadline)
+    metadata = extract_metadata(ScriptedModel(answers), MODAVIVA_BLOCKS)
+    assert metadata.deadline.text == "28 de agosto de 2026" and metadata.deadline.value == date(2026, 8, 28)
+
+    # Sin fecha completa o sin cifra en el texto, se ve la cita del documento.
+    blocks = [*LUNA_BLOCKS, Extract(block_id="B99", section=None, text="Our budget is $50,000 per month.")]
+    start = quoted("around August 24th", "B06", text="Inicio del servicio", iso_date=None)
+    budget = quoted("$50,000 per month", "B99", text="Presupuesto de referencia")
+    metadata = extract_metadata(ScriptedModel(changed(luna_answers(), "metadata", service_start=start, budget=budget)), blocks)
+    assert (metadata.service_start.text, metadata.service_start.value) == ("around August 24th", None)
+    assert metadata.budget_range.text == "$50,000 per month"
+
+
+def test_the_words_of_the_model_stay_when_they_keep_the_date():
+    nuance = quoted("Proposal Due Date: August 28, 2026", "B06", text="Antes del 28 de agosto de 2026", iso_date="2026-08-28")
+    answers = changed(modaviva_answers(), "metadata", proposal_deadline=nuance)
+    metadata = extract_metadata(ScriptedModel(answers), MODAVIVA_BLOCKS)
+    assert metadata.deadline.text == "Antes del 28 de agosto de 2026"
+
+
 def test_a_country_outside_our_markets_has_no_currency():
     blocks = text_blocks("Lisboa, Portugal. Buscamos un almacén para nuestra marca.")
     answers = {

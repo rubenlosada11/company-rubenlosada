@@ -23,6 +23,10 @@ from data.pipelines.rfp_intake.evidence import amount_in, find_evidence, numbers
 from data.pipelines.rfp_intake.llm import InvalidAnswer, Model, ModelOutput, Quoted, ask, render_blocks
 
 CURRENCIES = {"US": "USD", "ES": "EUR"}
+MONTHS = (
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+)  # fmt: skip
 
 SYSTEM_PROMPT = """\
 Extraes los metadatos de una solicitud de propuesta que un posible cliente envía a TrackFlow, una empresa de logística.
@@ -96,6 +100,16 @@ def _full_date(item: DateOut, evidence: Evidence) -> date | None:
     return value if {str(value.day), str(value.year)} <= numbers(evidence.quote) else None
 
 
+def _wording(text: str, evidence: Evidence, value: date | None = None) -> str:
+    """El texto del modelo, si conserva la fecha o la cifra de la cita. A veces devuelve el nombre del campo («Fecha límite de la
+    propuesta»), y ese texto es el que se ve en pantalla y el que leen los demás agentes."""
+    written = numbers(text)
+    if value:
+        complete = {str(value.day), str(value.year)} <= written
+        return text if complete else f"{value.day} de {MONTHS[value.month - 1]} de {value.year}"
+    return text if not numbers(evidence.quote) or written & numbers(evidence.quote) else evidence.quote
+
+
 def build(output: MetadataOutput, blocks: Sequence[Extract]) -> RfpMetadata:
     def locate(item: Quoted | None, field: str) -> Evidence | None:
         if item is None:
@@ -111,7 +125,10 @@ def build(output: MetadataOutput, blocks: Sequence[Extract]) -> RfpMetadata:
 
     def moment(item: DateOut | None, field: str) -> DatedText | None:
         found = locate(item, field)
-        return DatedText(text=item.text.strip(), value=_full_date(item, found), evidence=found) if found else None
+        if not found:
+            return None
+        value = _full_date(item, found)
+        return DatedText(text=_wording(item.text.strip(), found, value), value=value, evidence=found)
 
     def services(items: list[ServiceOut], field: str) -> list[RequestedService]:
         unique = {item.service: item for item in reversed(items)}
@@ -133,6 +150,10 @@ def build(output: MetadataOutput, blocks: Sequence[Extract]) -> RfpMetadata:
             raise InvalidAnswer("La cifra de `monthly_volume` no está en su cita.")
         volume = MonthlyVolume(amount=output.monthly_volume.amount, unit=output.monthly_volume.unit, evidence=found)
 
+    budget = text(output.budget, "budget")
+    if budget:
+        budget = budget.model_copy(update={"text": _wording(budget.text, budget.evidence)})
+
     country = output.client_country
     country_evidence = locate(country, "client_country")
     fields = {
@@ -141,7 +162,7 @@ def build(output: MetadataOutput, blocks: Sequence[Extract]) -> RfpMetadata:
         "services_requested": requested,
         "monthly_volume": volume,
         "deadline": moment(output.proposal_deadline, "proposal_deadline"),
-        "budget_range": text(output.budget, "budget"),
+        "budget_range": budget,
     }
     return RfpMetadata(
         **fields,
