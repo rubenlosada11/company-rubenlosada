@@ -39,6 +39,7 @@ from app.routes import (
     knowledge,
     profiles,
     reporting,
+    rfps,
     suppliers,
     tasks,
     telemetry,
@@ -87,6 +88,7 @@ ROUTERS = [
     tasks,
     knowledge,
     agent,
+    rfps,
 ]
 
 
@@ -134,8 +136,8 @@ def test_route_inventory_matches_the_registered_app():
     # 33 de la auditoría + `POST /telemetry/events` (captura de telemetría) + `GET /telemetry/report` (reporte) + las 3
     # de `/reporting` (pipeline de desempeño semanal) + las 2 de `/tasks` (tareas asíncronas, DEV-55) +
     # `POST /knowledge/query` (RAG, Hito 7) + `POST /agent/query` (agente de soporte con LangGraph) + las 3 de
-    # `/agent/memories` (memoria del agente, Hito 8).
-    assert len(declared) == 45
+    # `/agent/memories` (memoria del agente, Hito 8) + las 4 de `/api/rfps` (recepción de RFP, Hito 9).
+    assert len(declared) == 49
 
 
 @pytest.mark.parametrize("route", application_routes(), ids=lambda route: f"{sorted(route.methods)[0]} {route.path}")

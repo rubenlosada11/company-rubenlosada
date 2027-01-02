@@ -71,9 +71,12 @@ class TaskQueueUnavailable(Exception):
     """Redis (broker, result backend o registro) no responde. El mensaje es el tipo de error."""
 
 
-def submit(task: Task, *, kwargs: dict[str, Any], owner_id: str) -> str:
-    """Registra y encola `task` con `kwargs` (solo valores JSON ligeros). Devuelve el `task_id`."""
-    task_id = str(uuid.uuid4())
+def submit(task: Task, *, kwargs: dict[str, Any], owner_id: str, task_id: str | None = None) -> str:
+    """Registra y encola `task` con `kwargs` (solo valores JSON ligeros). Devuelve el `task_id`.
+
+    Quien necesite guardar el identificador antes de encolar lo genera y lo pasa en `task_id` (`app/tasks/rfp.py`).
+    """
+    task_id = task_id or str(uuid.uuid4())
     try:
         registry.register(task_id, task.name, owner_id)
     except registry.TaskRegistryUnavailable as error:

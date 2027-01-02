@@ -78,7 +78,12 @@ def log_task_queue_config() -> None:
 
 def create_celery_app() -> Celery:
     url = get_redis_url()
-    app = Celery("trackflow", broker=url, backend=url, include=["app.tasks.reporting", "app.tasks.diagnostics"])
+    app = Celery(
+        "trackflow",
+        broker=url,
+        backend=url,
+        include=["app.tasks.reporting", "app.tasks.diagnostics", "app.tasks.rfp"],
+    )
     app.conf.update(
         # --- Serialización: solo JSON (nunca pickle, que ejecutaría código al deserializar un mensaje ajeno) -------
         task_serializer="json",
