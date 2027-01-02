@@ -5,15 +5,16 @@ El grafo es el real; el módulo RAG, el doble de `test_agent.py`.
 
 import httpx
 import pytest
-from app.agent import service, trace_store
+from app.agent import answers, service, trace_store
 from app.agent.memory.structured import MemoryModelError
 from app.main import app
 from app.routes import agent as agent_routes
 from fastapi.testclient import TestClient
 
 from tests.guardrails_double import make_guard
-from tests.mcp_double import McpDouble, broken, over_the_api
-from tests.test_agent import CHUNK, DOCUMENTATION, INCIDENT_7, QUESTION, FakeRag, make_agent, plan
+from tests.mcp_double import McpDouble, answering, broken, over_the_api
+from tests.test_agent import CHUNK, DOCUMENTATION, INCIDENT_7, MIXED, QUESTION, FakeRag, make_agent, plan
+from tests.test_agent_tools import INCIDENT
 
 
 @pytest.fixture
@@ -81,6 +82,15 @@ def test_a_source_that_is_down_is_a_200_that_says_so(client, use_rag):
     res = client.post("/agent/query", json={"question": "¿Cómo va la 7?"})
     assert (res.status_code, res.json()["status"]) == (200, "unavailable")
     assert res.json()["answer"].startswith("No he podido confirmar el estado de la incidencia 7")
+
+
+def test_the_incident_is_not_lost_when_the_documentation_fails(client, use_rag):
+    """El mismo caso que en `test_agent.py`, pero con usuario: la API siempre sabe quién pregunta."""
+    use_rag(FakeRag(retrieve_error=FakeRag.RagError("caído")), MIXED, answering(INCIDENT))
+    res = client.post("/agent/query", json={"question": "¿Cómo va la 7 y quién asume el coste?"})
+    assert (res.status_code, res.json()["status"]) == (200, "partial")
+    assert "La incidencia 7 está **en curso**" in res.json()["answer"]
+    assert answers.DOCUMENTATION_UNAVAILABLE in res.json()["answer"]
 
 
 def test_no_context_is_a_valid_200_that_says_so(client, use_rag):
