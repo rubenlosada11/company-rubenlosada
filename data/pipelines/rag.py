@@ -15,6 +15,7 @@ La respuesta visible siempre la redacta el modelo de generación: los chunks nun
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
 import openai
@@ -229,9 +230,16 @@ def build_messages(question: str, context: list[dict[str, Any]]) -> list[dict[st
     return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
 
 
-def generate_answer(question: str, context: list[dict[str, Any]], *, settings: RagSettings | None = None) -> str:
+def generate_answer(
+    question: str,
+    context: list[dict[str, Any]],
+    *,
+    settings: RagSettings | None = None,
+    build: Callable[[str, list[dict[str, Any]]], list[dict[str, str]]] = build_messages,
+) -> str:
     """Respuesta redactada por el modelo de generación (`RAG_GENERATION_MODEL`) a partir de `context`.
 
+    `build` arma los mensajes: por defecto, los del equipo Comercial. El agente de soporte pasa los suyos.
     Sin contexto devuelve `NO_CONTEXT_ANSWER` sin llamar al LLM: no hay nada en lo que basar una respuesta. Errores:
     `TypeError`/`ValueError` (pregunta no válida) o `GenerationError` (proveedor caído, error HTTP o respuesta vacía).
     """
@@ -243,7 +251,7 @@ def generate_answer(question: str, context: list[dict[str, Any]], *, settings: R
     try:
         response = get_llm_client(settings).chat.completions.create(
             model=settings.generation_model,
-            messages=build_messages(clean, usable),
+            messages=build(clean, usable),
             temperature=0.1,
             max_tokens=700,
         )

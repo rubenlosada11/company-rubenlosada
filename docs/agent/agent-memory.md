@@ -68,14 +68,16 @@ puede estar sin actualizar. No decide quién tiene razón.
 ```mermaid
 graph TD
     START([START]) --> receive_question
-    receive_question -. "válida, con usuario" .-> resolve_proposal
+    receive_question -. "válida" .-> guard_input
+    guard_input -. "admitida, con usuario" .-> resolve_proposal
     resolve_proposal -. "solo respondía a la propuesta" .-> finalize_response
     resolve_proposal -. "hay algo más" .-> recall_memories
     recall_memories --> select_sources
     select_sources -. "no pide nada" .-> acknowledge_statement
     select_sources -. "fuentes" .-> rest["MCP, RAG y respuesta<br/>(langgraph-agent.md)"]
-    acknowledge_statement -.-> self_evaluate
-    rest -.-> self_evaluate
+    acknowledge_statement --> guard_output
+    rest --> guard_output
+    guard_output -.-> self_evaluate
     self_evaluate --> finalize_response
     finalize_response --> END([END])
 ```
@@ -88,6 +90,8 @@ graph TD
 | `self_evaluate` | Con la respuesta ya dada, decide si proponer un recuerdo | Sí |
 | `finalize_response` | Une el resultado de la decisión, la respuesta y la propuesta nueva | No |
 
+- **Los [guardrails](./agent-guardrails.md) rodean este flujo** (Parte 2). Un mensaje rechazado no llega a `resolve_proposal`: la
+  propuesta sigue pendiente. Una charla o una respuesta sustituida no se evalúa para proponer recuerdos.
 - **Primero la decisión, después lo demás.** Con «Sí, recuérdalo. Además, ¿cómo está la incidencia 12?», primero guarda y luego
   consulta la incidencia, en la misma respuesta.
 - **Sin usuario no hay memoria.** El grafo hace entonces el recorrido de siempre. Por HTTP siempre hay usuario: el del token.

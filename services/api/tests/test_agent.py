@@ -1,7 +1,7 @@
 """Agente de soporte con LangGraph: nodos, routing, grafo compilado, checkpoints, traces y su almacén.
 
-El módulo RAG y el router se sustituyen por dobles (sin Qdrant ni gateway LLM) y el servidor MCP, por el de
-`mcp_double.py`; el grafo, el checkpointer y la base SQLite son los reales. La integración con el RAG y el servidor MCP
+El módulo RAG, el router y el modelo de los guardrails se sustituyen por dobles (sin Qdrant ni gateway LLM) y el servidor MCP,
+por el de `mcp_double.py`; el grafo, el checkpointer y la base SQLite son los reales. La integración con el RAG y el servidor MCP
 reales se graba con `scripts/record_agent_runs.py` y se evalúa en `tests/pipelines/test_agent_evals.py`.
 """
 
@@ -21,6 +21,7 @@ from app.agent.tracing import RunStatus
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END
 
+from tests.guardrails_double import make_guard
 from tests.mcp_double import SETTINGS, McpDouble, answering, broken, over_the_api, refusing
 from tests.memory_double import make_memory
 from tests.test_agent_tools import INCIDENT
@@ -44,9 +45,15 @@ class FakeRag:
 
     MAX_QUESTION_CHARS = 1000
     NO_CONTEXT_ANSWER = "No tengo información suficiente en la base de conocimiento."
+    SOURCE_TITLES = {"returns-policy": "Política de Devoluciones"}
 
-    def __init__(self, chunks=(CHUNK,), retrieve_error=None, generate_error=None):
+    def __init__(
+        self, chunks=(CHUNK,), retrieve_error=None, generate_error=None, answer="Son 30 días desde la entrega."
+    ):
         self.chunks = list(chunks)
+        self.answer = answer
+        # Los mensajes que recibiría el modelo de generación en cada llamada.
+        self.messages: list[list[dict[str, str]]] = []
         self.retrieve_error = retrieve_error
         self.generate_error = generate_error
         self.calls: list[tuple] = []
@@ -57,11 +64,12 @@ class FakeRag:
             raise self.retrieve_error
         return self.chunks
 
-    def generate_answer(self, question, context):
+    def generate_answer(self, question, context, *, build):
         self.calls.append(("generate_answer", question, context))
+        self.messages.append(build(question, context))
         if self.generate_error:
             raise self.generate_error
-        return "Son 30 días desde la entrega."
+        return self.answer
 
     def query(self, question):
         raise AssertionError("El grafo no debe usar query(): volvería a recuperar")
@@ -88,13 +96,15 @@ class NoRequests:
         raise AssertionError("Esta pregunta no debe consultar los gestores")
 
 
-def make_agent(rag, decision=DOCUMENTATION, mcp=None, memory=None):
+def make_agent(rag, decision=DOCUMENTATION, mcp=None, memory=None, guard=None):
     def router(question):
         if isinstance(decision, Exception):
             raise decision
         return decision
 
-    return SupportAgent(rag, router=router, mcp=mcp or NoRequests(), memory=memory or make_memory())
+    return SupportAgent(
+        rag, router=router, mcp=mcp or NoRequests(), memory=memory or make_memory(), guard=guard or make_guard()
+    )
 
 
 def _names(trace):
@@ -145,7 +155,7 @@ def test_generate_response_uses_the_context_of_the_state_without_retrieving_agai
 
 @pytest.mark.parametrize(
     ("state", "expected"),
-    [({"error": None}, "select_sources"), ({"error": "invalid_question"}, "handle_invalid_question")],
+    [({"error": None}, "guard_input"), ({"error": "invalid_question"}, "handle_invalid_question")],
 )
 def test_route_after_receive(state, expected):
     assert route_after_receive(state) == expected
@@ -178,14 +188,23 @@ def test_valid_question_runs_reception_retrieval_and_generation():
     )
     assert [call[0] for call in rag.calls] == ["retrieve", "generate_answer"]
     assert rag.calls[0][1] == QUESTION
-    assert _names(trace) == ["receive_question", "select_sources", "retrieve_context", "generate_response"]
-    assert [node["step"] for node in trace["nodes"]] == [1, 2, 3, 4]
+    assert _names(trace) == [
+        "receive_question",
+        "guard_input",
+        "select_sources",
+        "retrieve_context",
+        "generate_response",
+        "guard_output",
+    ]
+    assert [node["step"] for node in trace["nodes"]] == [1, 2, 3, 4, 5, 6]
     assert all(node["status"] == "ok" and node["duration_ms"] >= 0 for node in trace["nodes"])
     assert trace["routing"] == [
-        {"from": "receive_question", "to": "select_sources"},
+        {"from": "receive_question", "to": "guard_input"},
+        {"from": "guard_input", "to": "select_sources"},
         {"from": "select_sources", "to": "retrieve_context"},
         {"from": "retrieve_context", "to": "generate_response"},
-        {"from": "generate_response", "to": "END"},
+        {"from": "generate_response", "to": "guard_output"},
+        {"from": "guard_output", "to": "END"},
     ]
     assert trace["decision"] == {"sources": ["documentation"], "missing": None, "truncated": False}
     assert trace["tools"] == []
@@ -212,7 +231,7 @@ def test_without_context_the_model_is_not_called():
     run, trace = _ask(rag)
     assert (run.status, run.answer) == ("no_context", rag.NO_CONTEXT_ANSWER)
     assert [call[0] for call in rag.calls] == ["retrieve"]
-    assert _names(trace) == ["receive_question", "select_sources", "retrieve_context", "no_context_response"]
+    assert _names(trace)[-3:] == ["retrieve_context", "no_context_response", "guard_output"]
     assert trace["retrieval"] == {"chunks": 0, "sources": []}
 
 
@@ -223,19 +242,19 @@ def test_without_context_the_model_is_not_called():
             FakeRag(retrieve_error=FakeRag.RagError("http://qdrant:6333")),
             "retrieval_failed",
             "retrieve_context",
-            ["receive_question", "select_sources", "retrieve_context"],
+            ["receive_question", "guard_input", "select_sources", "retrieve_context"],
         ),
         (
             FakeRag(retrieve_error=FakeRag.RagConfigError("GEEKS_LLM_API_KEY")),
             "not_configured",
             "retrieve_context",
-            ["receive_question", "select_sources", "retrieve_context"],
+            ["receive_question", "guard_input", "select_sources", "retrieve_context"],
         ),
         (
             FakeRag(generate_error=FakeRag.RagError("HTTP 500")),
             "generation_failed",
             "generate_response",
-            ["receive_question", "select_sources", "retrieve_context", "generate_response"],
+            ["receive_question", "guard_input", "select_sources", "retrieve_context", "generate_response"],
         ),
     ],
 )
@@ -257,12 +276,12 @@ def test_an_incident_question_uses_the_tool_and_not_the_rag():
     run, trace = _ask(rag, "¿Cómo va la incidencia 7?", INCIDENT_7, answering(INCIDENT))
     assert run.status == "answered" and "La incidencia 7 está **en curso**." in run.answer
     assert rag.calls == []
-    assert _names(trace) == ["receive_question", "select_sources", "check_incidents", "compose_response"]
+    assert _names(trace)[2:] == ["select_sources", "check_incidents", "compose_response", "guard_output"]
     assert trace["decision"]["sources"] == ["incidents"] and trace["retrieval"] is None
     (tool,) = trace["tools"]
     assert tool.pop("duration_ms") >= 0
     assert tool == {
-        "step": 3,
+        "step": 4,
         "tool": "incidents",
         "arguments": {"incident_id": 7},
         "outcome": "success",
@@ -279,7 +298,7 @@ def test_a_mixed_question_uses_both_sources_and_searches_by_the_type_of_the_inci
     assert run.status == "answered"
     assert run.answer.index("Según el gestor de incidencias") < run.answer.index("Según la documentación")
     assert "está **en curso**" in run.answer and "Son 30 días desde la entrega." in run.answer
-    assert _names(trace)[2:] == ["check_incidents", "retrieve_context", "generate_response", "compose_response"]
+    assert _names(trace)[3:-1] == ["check_incidents", "retrieve_context", "generate_response", "compose_response"]
     assert trace["decision"]["sources"] == ["incidents", "documentation"]
 
 
@@ -294,7 +313,7 @@ def test_incidents_and_stock_in_one_question(client):
     run, trace = _ask(FakeRag(), "¿?", decision, over_the_api(client).client())
     assert run.status == "answered"
     assert "está **abierta**" in run.answer and "Los Ángeles: **0 unidades**" in run.answer
-    assert [(tool["step"], tool["tool"]) for tool in trace["tools"]] == [(3, "incidents"), (4, "inventory")]
+    assert [(tool["step"], tool["tool"]) for tool in trace["tools"]] == [(4, "incidents"), (5, "inventory")]
 
 
 @pytest.mark.parametrize(
@@ -314,9 +333,9 @@ def test_without_confirmation_there_is_no_state_and_the_rag_does_not_replace_it(
     assert (run.status, run.error, run.trace_stored) == (status, None, True)
     assert not any(label in run.answer for label in answers.STATUS_LABELS.values())
     assert rag.calls == []
-    assert _names(trace)[-1] == "compose_response"
+    assert _names(trace)[-2:] == ["compose_response", "guard_output"]
     assert (trace["tools"][0]["outcome"], trace["tools"][0]["error_code"]) == (outcome, code)
-    assert trace["nodes"][2]["status"] == ("ok" if outcome == "not_found" else "error")
+    assert trace["nodes"][3]["status"] == ("ok" if outcome == "not_found" else "error")
 
 
 def test_a_mixed_question_keeps_what_did_work():
@@ -340,7 +359,7 @@ def test_missing_data_is_asked_for():
     rag = FakeRag()
     run, trace = _ask(rag, "¿Cómo va mi incidencia?", plan(missing="incident_id"))
     assert (run.status, run.answer) == ("needs_details", answers.ASK_INCIDENT)
-    assert rag.calls == [] and _names(trace)[-1] == "ask_for_details"
+    assert rag.calls == [] and _names(trace)[-2] == "ask_for_details"
     run, _ = _ask(rag, "¿?", plan(documentation=True, query="q", missing="incident_id"))
     assert run.status == "partial" and run.answer.endswith(answers.ASK_INCIDENT)
 
@@ -406,7 +425,7 @@ def test_an_answer_is_not_lost_when_the_trace_cannot_be_stored(monkeypatch):
 def test_a_broken_graph_fails_with_a_clear_error(monkeypatch):
     monkeypatch.setattr(nodes, "make_generate_response", lambda rag: None)
     with pytest.raises(AgentBuildError, match="No se ha podido construir el grafo"):
-        build_graph(FakeRag(), lambda question: DOCUMENTATION, NoRequests(), InMemorySaver(), make_memory())
+        build_graph(FakeRag(), lambda question: DOCUMENTATION, NoRequests(), InMemorySaver(), make_memory(), make_guard())
 
 
 def test_each_transition_leaves_an_inspectable_checkpoint():
@@ -416,13 +435,16 @@ def test_each_transition_leaves_an_inspectable_checkpoint():
     assert [snapshot.next for snapshot in snapshots] == [
         ("__start__",),
         ("receive_question",),
+        ("guard_input",),
         ("select_sources",),
         ("retrieve_context",),
         ("generate_response",),
+        ("guard_output",),
         (),
     ]
-    assert snapshots[3].values["context"] == []
-    assert snapshots[4].values["context"] == [CHUNK]
+    assert "guard" not in snapshots[2].values and snapshots[3].values["guard"]["category"] == "DOMAIN"
+    assert snapshots[4].values["context"] == []
+    assert snapshots[5].values["context"] == [CHUNK]
     assert snapshots[-1].values == {
         "question": QUESTION,
         "plan": DOCUMENTATION,
@@ -430,6 +452,13 @@ def test_each_transition_leaves_an_inspectable_checkpoint():
         "context": [CHUNK],
         "response": run.answer,
         "error": None,
+        "guard": {
+            "category": "DOMAIN",
+            "rule": "support",
+            "decided_by": "model",
+            "replaced": False,
+            "events": [],
+        },
     }
 
 
@@ -488,7 +517,7 @@ def test_unknown_trace_is_none(trace_id):
 def test_console_lists_and_shows_traces(capsys):
     run = make_agent(FakeRag()).ask(QUESTION)
     assert trace_store.main([]) == 0
-    assert "receive_question > select_sources > retrieve_context > generate_response" in capsys.readouterr().out
+    assert "guard_input > select_sources > retrieve_context > generate_response > guard_output" in capsys.readouterr().out
     assert trace_store.main([run.trace_id]) == 0
     assert json.loads(capsys.readouterr().out)["trace_id"] == run.trace_id
     assert trace_store.main(["no-existe"]) == 1

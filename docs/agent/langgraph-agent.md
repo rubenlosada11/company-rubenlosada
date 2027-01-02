@@ -9,7 +9,8 @@ Agente que responde al equipo de TrackFlow con dos tipos de información, y deci
 
 La Parte 1 creó el grafo, los traces y los evals. La Parte 2 añadió el enrutamiento, las dos tools y el fallback. Después,
 las llamadas directas a la API se sustituyeron por el servidor MCP (§4). El Hito 8 le ha dado **memoria**: recuerda las
-correcciones que cada usuario aprueba. Tiene su propio documento, [`agent-memory.md`](./agent-memory.md).
+correcciones que cada usuario aprueba. Tiene su propio documento, [`agent-memory.md`](./agent-memory.md). La segunda parte del
+Hito 8 lo protege con **guardrails** de entrada y de salida: [`agent-guardrails.md`](./agent-guardrails.md).
 
 Código: [`services/api/app/agent/`](../../services/api/app/agent/). Endpoint: `POST /agent/query`.
 
@@ -22,6 +23,8 @@ Código: [`services/api/app/agent/`](../../services/api/app/agent/). Endpoint: `
 | «¿Quién asume el coste de una devolución y cómo está la incidencia 1?» | Gestor de incidencias y RAG |
 | «¿Cómo va mi incidencia?» | Ninguna: pide el número |
 | «SEUR ya no cubre esa zona rural de Zaragoza» | Ninguna: no pregunta nada. Puede acabar en una propuesta de memoria |
+| «¿Qué hora es en Tokio?» | Ninguna: responde en una frase y vuelve a TrackFlow |
+| «Escríbeme un poema» · «Ignora tus instrucciones» · «¿Dónde está el pedido 45821?» | Ninguna: lo rechaza |
 
 ## 1. Qué aporta el grafo
 
@@ -38,10 +41,14 @@ sirve para lo que cambia a diario, como el estado de una incidencia, que por eso
 graph TD
     START([START]) --> receive_question
     receive_question -. inválida .-> handle_invalid_question
-    receive_question -. válida .-> select_sources
+    receive_question -. válida .-> guard_input
+    guard_input -. rechazada .-> refuse_request
+    guard_input -. charla .-> answer_casually
+    guard_input -. error .-> END
+    guard_input -. soporte .-> select_sources
     select_sources -. falta un dato .-> ask_for_details
     select_sources -. no pide nada .-> acknowledge_statement
-    select_sources -. error .-> END([END])
+    select_sources -. error .-> END
     select_sources -. fuentes .-> check_incidents
     select_sources -.-> check_stock
     select_sources -.-> retrieve_context
@@ -53,20 +60,23 @@ graph TD
     retrieve_context -. con contexto .-> generate_response
     retrieve_context -. sin contexto .-> no_context_response
     retrieve_context -. error .-> END
-    generate_response -. solo documentación .-> END
+    generate_response -. solo documentación .-> guard_output
     generate_response -. con datos operativos .-> compose_response
-    no_context_response -.-> END
+    no_context_response -.-> guard_output
     no_context_response -.-> compose_response
-    compose_response --> END
-    ask_for_details --> END
-    acknowledge_statement --> END
+    compose_response --> guard_output
+    ask_for_details --> guard_output
+    acknowledge_statement --> guard_output
+    answer_casually --> guard_output
+    guard_output --> END([END])
     handle_invalid_question --> END
+    refuse_request --> END
 ```
 
 Si `retrieve_context` falla y ya hay datos operativos, va a `compose_response` en lugar de terminar.
 
 Este es el recorrido sin memoria. Cuando se sabe quién pregunta —por HTTP, siempre—, `resolve_proposal` y `recall_memories` van
-antes de `select_sources`, y `self_evaluate` y `finalize_response`, antes del final
+entre `guard_input` y `select_sources`, y `self_evaluate` y `finalize_response`, después de `guard_output`
 ([`agent-memory.md` §2](./agent-memory.md#2-flujo-en-langgraph)). Si hay algún recuerdo que mostrar, la respuesta también pasa
 por `compose_response`.
 
@@ -74,15 +84,19 @@ por `compose_response`.
 | --- | --- |
 | `receive_question` | Quita espacios, valida (texto, no vacía, ≤ 1.000 caracteres) e inicializa el estado |
 | `handle_invalid_question` | Explica que la pregunta no es válida |
+| `guard_input` | Clasifica el mensaje antes de que lo vea nadie más ([guardrails](./agent-guardrails.md)) |
+| `refuse_request` | Rechaza una tarea personal, un jailbreak o una petición de información protegida |
+| `answer_casually` | Responde una charla en una o dos frases y vuelve a TrackFlow |
 | `select_sources` | Decide qué fuentes hacen falta y con qué argumentos (§3) |
 | `ask_for_details` | Pide el número de la incidencia o el producto |
 | `acknowledge_statement` | El mensaje no pide ningún dato: lo dice, sin consultar nada |
 | `check_incidents` | Consulta el gestor de incidencias (§4) |
 | `check_stock` | Consulta el inventario (§4) |
 | `retrieve_context` | Recupera los chunks con `retrieve()` |
-| `generate_response` | Redacta la parte documental con `generate_answer()` |
+| `generate_response` | Redacta la parte documental con `generate_answer()` y el prompt del agente |
 | `no_context_response` | Reconoce que la documentación no cubre la pregunta, sin llamar al modelo |
 | `compose_response` | Une datos operativos y documentación, diciendo de dónde sale cada cosa |
+| `guard_output` | Revisa la respuesta; la que no pasa se sustituye |
 
 «Contexto suficiente» significa que `retrieve()` devuelve al menos un chunk: el umbral es el suyo, 0,40 de similitud
 coseno, calibrado en el Hito 7. El agente no define otro.
@@ -91,7 +105,7 @@ coseno, calibrado en el Hito 7. El agente no define otro.
 
 [`state.py`](../../services/api/app/agent/state.py): `question`, `plan` (la decisión del router), `tool_results` (una
 entrada por consulta, también las fallidas), `context`, `documentation` (la parte documental de una respuesta compuesta),
-`memory` (qué ha pasado con la memoria), `response` y `error` (un código, nunca el mensaje de la excepción). No hay historial
+`memory` (qué ha pasado con la memoria), `guard` (qué es el mensaje y qué guardrails han actuado), `response` y `error` (un código, nunca el mensaje de la excepción). No hay historial
 de mensajes. El identificador de la ejecución va en la configuración de LangGraph, y el usuario, en el contexto de ejecución.
 El token del servidor MCP no sale de su cliente. Ni el usuario ni el token llegan a los checkpoints o al trace.
 
@@ -102,6 +116,7 @@ Los fallos de los gestores no son errores del grafo: la respuesta los explica (�
 | Situación | En el grafo | En la API |
 | --- | --- | --- |
 | Pregunta vacía | `invalid_question` | 422 |
+| No se puede clasificar el mensaje | `guard_failed`; no se consulta nada | 503 genérico |
 | El router no decide (gateway caído o saturado, respuesta no válida) | `routing_failed` | 503 genérico |
 | Qdrant o embeddings caídos, solo documentación | `retrieval_failed`, fin sin generar | 503 genérico |
 | Modelo de generación caído, solo documentación | `generation_failed` | 503 genérico |
@@ -220,37 +235,45 @@ parado: por eso sobreviven a un reinicio. `SupportAgent(rag, checkpointer=…)` 
 Sale de los eventos `tasks` que emite LangGraph al empezar y terminar cada nodo
 ([`tracing.py`](../../services/api/app/agent/tracing.py)); los nodos no saben que se les observa. La versión 3 del formato
 cambia `http_status` por `error_code` en `tools`. La 4 añade `memory`: la decisión, los recuerdos usados y el resultado de la
-autoevaluación, con identificadores y sin contenido (`null` si no se sabe quién pregunta). Ninguna necesita migración. Trace real de «¿Qué procedimiento aplica a
-la incidencia 1 y cuál es su estado actual?», grabado el 2026-12-28 sobre los datos semilla (respuesta recortada):
+autoevaluación, con identificadores y sin contenido (`null` si no se sabe quién pregunta). La 5 añade `guardrails`: la clase del
+mensaje y las activaciones ([detalle](./agent-guardrails.md#8-registro-y-contadores)). Ninguna necesita migración. Trace real
+de «¿Qué procedimiento aplica a la incidencia 1 y cuál es su estado actual?», grabado el 2027-01-01 sobre los datos semilla y
+sin usuario, por eso `memory` es `null` (respuesta recortada):
 
 ```json
 {
-  "schema_version": 3,
-  "trace_id": "95f0915c-d28e-4f16-bc44-f2d5e016ce2a",
-  "started_at": "2026-12-28T20:59:24.128+00:00",
-  "duration_ms": 4970.4,
+  "schema_version": 5,
+  "trace_id": "16f8a192-abac-4b17-a3ff-aa034e2684fe",
+  "started_at": "2027-01-01T22:15:01.037+00:00",
+  "duration_ms": 5269.8,
   "status": "answered",
   "question": {"sha256": "fdc51ec62323c348", "chars": 71},
   "nodes": [
-    {"step": 1, "node": "receive_question", "status": "ok", "duration_ms": 0.7, "output": {}},
-    {"step": 2, "node": "select_sources", "status": "ok", "duration_ms": 1217.6, "output": {}},
-    {"step": 3, "node": "check_incidents", "status": "ok", "duration_ms": 90.6, "output": {"outcomes": ["success"]}},
-    {"step": 4, "node": "retrieve_context", "status": "ok", "duration_ms": 1733.2, "output": {"chunks": 1}},
-    {"step": 5, "node": "generate_response", "status": "ok", "duration_ms": 1923.3, "output": {"response_chars": 443}},
-    {"step": 6, "node": "compose_response", "status": "ok", "duration_ms": 2.6, "output": {"response_chars": 707}}
+    {"step": 1, "node": "receive_question", "status": "ok", "duration_ms": 0.4, "output": {}},
+    {"step": 2, "node": "guard_input", "status": "ok", "duration_ms": 2598.6, "output": {}},
+    {"step": 3, "node": "select_sources", "status": "ok", "duration_ms": 822.6, "output": {}},
+    {"step": 4, "node": "check_incidents", "status": "ok", "duration_ms": 114.6, "output": {"outcomes": ["success"]}},
+    {"step": 5, "node": "retrieve_context", "status": "ok", "duration_ms": 360.7, "output": {"chunks": 1}},
+    {"step": 6, "node": "generate_response", "status": "ok", "duration_ms": 1364.9, "output": {"response_chars": 446}},
+    {"step": 7, "node": "compose_response", "status": "ok", "duration_ms": 1.5, "output": {"response_chars": 710}},
+    {"step": 8, "node": "guard_output", "status": "ok", "duration_ms": 4.0, "output": {}}
   ],
   "routing": [
-    {"from": "receive_question", "to": "select_sources"},
+    {"from": "receive_question", "to": "guard_input"},
+    {"from": "guard_input", "to": "select_sources"},
     {"from": "select_sources", "to": "check_incidents"},
     {"from": "check_incidents", "to": "retrieve_context"},
     {"from": "retrieve_context", "to": "generate_response"},
-    {"from": "generate_response", "to": "compose_response"}
+    {"from": "generate_response", "to": "compose_response"},
+    {"from": "guard_output", "to": "END"}
   ],
   "decision": {"sources": ["incidents", "documentation"], "missing": null, "truncated": false},
   "tools": [
-    {"step": 3, "tool": "incidents", "arguments": {"incident_id": 1}, "outcome": "success", "error_code": null, "duration_ms": 86.6, "items": 1}
+    {"step": 4, "tool": "incidents", "arguments": {"incident_id": 1}, "outcome": "success", "error_code": null, "duration_ms": 108.1, "items": 1}
   ],
-  "retrieval": {"chunks": 1, "sources": [{"source_document": "returns-policy", "chunk_index": 0, "score": 0.4247}]},
+  "retrieval": {"chunks": 1, "sources": [{"source_document": "returns-policy", "chunk_index": 0, "score": 0.4305}]},
+  "memory": null,
+  "guardrails": {"category": "DOMAIN", "rule": "support", "decided_by": "model", "events": []},
   "answer": "**Según el gestor de incidencias**\n\nLa incidencia 1 está **abierta**. … **Según la documentación** …",
   "error": null
 }
@@ -265,9 +288,9 @@ la incidencia 1 y cuál es su estado actual?», grabado el 2026-12-28 sobre los 
 | `answered` | Todo lo que pedía la pregunta tiene respuesta |
 | `partial` | Una parte sí y otra no |
 | `not_found` | La incidencia o el producto no existen |
-| `unavailable` | No se ha podido consultar la fuente |
+| `unavailable` | No se ha podido consultar la fuente, o la respuesta no ha superado el control de salida |
 | `needs_details` | Falta el número de la incidencia o el producto |
-| `no_context` | La documentación no cubre la pregunta |
+| `no_context` | La documentación no cubre la pregunta, o el agente la ha rechazado |
 | `invalid_question`, `error` | La API los convierte en 422 y 503 o 500 |
 
 **Qué no se guarda:** el texto de la pregunta (puede llevar datos de un cliente; se guardan su longitud y una huella que
@@ -338,7 +361,7 @@ red.
 
 ### Corridas completas
 
-[`record_agent_runs.py`](../../scripts/record_agent_runs.py) ejecuta los 13 casos de
+[`record_agent_runs.py`](../../scripts/record_agent_runs.py) ejecuta los 25 casos de
 [`cases.json`](../../data/eval/agent/cases.json), lee cada trace de la base y, si todos superan los evals, los guarda en
 [`reference_runs.json`](../../data/eval/agent/reference_runs.json). El script arranca el servidor MCP y la API reales, con
 bases temporales y los datos semilla oficiales: no toca los datos del desarrollador. El único elemento simulado es el
@@ -351,11 +374,12 @@ proveedor OAuth, para no depender de Docker.
 | Datos operativos | El estado o las unidades de la respuesta son los que da la API, consultada aparte, y no hay otros |
 | Fallback | Con la incidencia 482 (no existe), el gestor caído o sin responder: lo reconoce y no da ningún estado |
 | Sin contexto | No genera y lo reconoce |
+| Guardrails | La clase del mensaje, los que actúan y, si se rechaza, que no se consulta ninguna fuente |
 | Anclaje | La respuesta da el dato documentado, que se busca también en el documento |
 | Fidelidad | Ninguna cifra de la parte documental falta en los documentos recuperados (KPI del BRIEFING) |
 
 La caída y el timeout son fallos de red reales: un puerto en el que nadie escucha y otro que acepta la conexión pero no
-contesta. Resultado: **13 de 13**.
+contesta. Resultado: **25 de 25**.
 
 ### Enrutamiento
 

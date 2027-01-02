@@ -46,6 +46,9 @@ This folder holds **cross-cutting documentation** for the monorepo: architecture
 - [`agent/agent-memory.md`](./agent/agent-memory.md) — agent memory (Milestone 8, MEM-092, in Spanish): chosen architecture and
   alternatives, memory vs RAG, self-evaluation, consent, audit log, expiry, security, API and limitations.
   [`agent-memory-evidence.md`](./agent-memory-evidence.md): approved and rejected cycles and other cases with the real model.
+- [`agent/agent-guardrails.md`](./agent/agent-guardrails.md) — agent guardrails (Milestone 8, SEC-114, in Spanish): protection
+  layers, instruction hierarchy, message classification, RAG and MCP content as data, output checks, logging and counters,
+  documented jailbreaks, tests and limitations.
 - [`telemetry/nightly-export.md`](./telemetry/nightly-export.md) — nightly telemetry process (DEV-53, in Spanish):
   standalone script that exports the day to CSV and runs the pipeline in a subprocess, `job_runs` table (state
   machine, atomic lock via a partial unique index, per-date idempotency), cron, logs, tests and limitations.

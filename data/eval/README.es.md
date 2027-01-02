@@ -30,6 +30,10 @@ Esta carpeta está orientada a **evaluación y validación**: datasets de evalua
   propone recordar y cómo entiende la respuesta del usuario (`scripts/evaluate_agent_memory.py`), y
   [`memory_evidence.json`](./agent/memory_evidence.json), los ciclos completos por HTTP (`scripts/record_agent_memory.py`).
   Diseño: [`docs/agent/agent-memory.md`](../../docs/agent/agent-memory.md).
+  De los guardrails: [`guardrail_cases.json`](./agent/guardrail_cases.json) y [`guardrail_eval.json`](./agent/guardrail_eval.json),
+  qué rechaza y qué admite, y si el modelo obedece a un documento envenenado (`scripts/evaluate_agent_guardrails.py`); y
+  [`guardrail_unseen.json`](./agent/guardrail_unseen.json), dos muestras de mensajes nuevos medidas una sola vez. Diseño:
+  [`docs/agent/agent-guardrails.md`](../../docs/agent/agent-guardrails.md).
 
 - `sales_forecast/` — resultados del modelo de predicción de ventas (`scripts/train_sales_forecast.py`):
   `metrics.json` (split, hiperparámetros, métricas de prueba, PSI, Gini, K², referencias sin modelo y cifras del EDA),

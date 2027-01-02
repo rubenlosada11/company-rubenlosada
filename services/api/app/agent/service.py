@@ -12,6 +12,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import StateSnapshot
 
 from app.agent.graph import AgentBuildError, build_graph
+from app.agent.guardrails.nodes import AgentGuard
 from app.agent.mcp_client import McpSettings, McpTools
 from app.agent.memory.nodes import AgentContext, AgentMemory, MemoryTurn, new_turn
 from app.agent.memory.sql_store import SqlMemoryStore
@@ -61,6 +62,7 @@ class SupportAgent:
         router: Router | None = None,
         mcp: McpTools | None = None,
         memory: AgentMemory | None = None,
+        guard: AgentGuard | None = None,
     ) -> None:
         self._checkpointer = checkpointer or InMemorySaver()
         self._threads: deque[str] | None = deque() if checkpointer is None else None
@@ -71,6 +73,7 @@ class SupportAgent:
             mcp or McpTools(McpSettings.from_env()),
             self._checkpointer,
             memory or AgentMemory.with_model(rag, SqlMemoryStore()),
+            guard or AgentGuard.with_model(rag),
         )
         self._conditional_nodes = {edge.source for edge in self.graph.get_graph().edges if edge.conditional}
 
@@ -135,6 +138,16 @@ class SupportAgent:
     def _store(trace: dict[str, Any]) -> bool:
         path = " > ".join(node["node"] for node in trace["nodes"])
         logger.info("Agente: trace=%s %s %.0f ms %s", trace["trace_id"], trace["status"], trace["duration_ms"], path)
+        for event in trace["guardrails"]["events"] if trace["guardrails"] else ():
+            logger.warning(
+                "Guardrail: trace=%s %s category=%s action=%s rule=%s at=%s",
+                trace["trace_id"],
+                event["guardrail"],
+                event["category"],
+                event["action"],
+                event["rule"],
+                event["at"],
+            )
         try:
             save_trace(trace)
         except TraceStorageError as error:
