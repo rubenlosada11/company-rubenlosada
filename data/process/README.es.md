@@ -25,3 +25,9 @@ Esta carpeta contiene **datos procesados/intermedios** y/o artefactos derivados 
   [`scripts/train_sales_forecast.py`](../../scripts/train_sales_forecast.py) y
   [`scripts/evaluate_sales_forecast.py`](../../scripts/evaluate_sales_forecast.py) con el entorno de
   [`data/pipelines/sales_forecast/`](../pipelines/sales_forecast/README.md).
+
+## Contenido generado (ignorado en git)
+
+- `rfps/<ticket_id>/document.md` — RFP recibida, convertida a Markdown por
+  [`data/pipelines/rfp_intake/`](../pipelines/rfp_intake/) (Hito 9). Es un documento de un cliente. Si se borra, un análisis sin
+  terminar lo vuelve a crear a partir del PDF.

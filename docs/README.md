@@ -49,6 +49,9 @@ This folder holds **cross-cutting documentation** for the monorepo: architecture
 - [`agent/agent-guardrails.md`](./agent/agent-guardrails.md) — agent guardrails (Milestone 8, SEC-114, in Spanish): protection
   layers, instruction hierarchy, message classification, RAG and MCP content as data, output checks, logging and counters,
   documented jailbreaks, tests and limitations.
+- [`agentic-workflows/rfp-intake.md`](./agentic-workflows/rfp-intake.md) — RFP intake and routing (Milestone 9, Part 1, in
+  Spanish): from a PDF to what Sales must ask each department. Graph, agents, tables and migration, `/api/rfps`, failure
+  recovery, the handoff contract for Part 2, results with the sample documents and limitations.
 - [`telemetry/nightly-export.md`](./telemetry/nightly-export.md) — nightly telemetry process (DEV-53, in Spanish):
   standalone script that exports the day to CSV and runs the pipeline in a subprocess, `job_runs` table (state
   machine, atomic lock via a partial unique index, per-date idempotency), cron, logs, tests and limitations.

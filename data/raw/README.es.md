@@ -16,6 +16,10 @@ Esta carpeta está pensada para almacenar **datos en bruto** (raw) relacionados 
   ningún pipeline lo lee. Nunca se sobrescribe; contiene seudónimos de usuario y de sesión (no se sube al repositorio).
   Los `.telemetry_*.tmp` son temporales de escritura que el proceso borra.
 
+- `rfps/<ticket_id>.pdf` — solicitudes de propuesta (RFP) subidas desde el backoffice, tal como se recibieron (Hito 9). **Son
+  documentos de clientes.** Nunca se sobrescriben, y borrarlos impide reintentar su análisis. Diseño:
+  [`docs/agentic-workflows/rfp-intake.md`](../../docs/agentic-workflows/rfp-intake.md).
+
 ## Datasets versionados
 
 - `trackflow_sales.csv` — ingresos mensuales consolidados de TrackFlow, 2016-01 a 2025-12 (120 filas; columnas `month`,

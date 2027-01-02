@@ -48,6 +48,9 @@ Esta carpeta contiene la **documentación transversal** del monorepo: guías de 
 - [`agent/agent-guardrails.md`](./agent/agent-guardrails.md) — **guardrails del agente** (Hito 8, SEC-114): capas de protección,
   jerarquía de instrucciones, clasificación de mensajes, contenido del RAG y de MCP como datos, control de salida, registro y
   contadores, jailbreaks documentados, tests y limitaciones.
+- [`agentic-workflows/rfp-intake.md`](./agentic-workflows/rfp-intake.md) — **recepción y enrutamiento de RFPs** (Hito 9, Parte
+  1): de un PDF a qué pedir a cada departamento. Grafo, agentes, tablas y migración, `/api/rfps`, recuperación ante fallos,
+  contrato del handoff para la Parte 2, resultados con las muestras y limitaciones.
 - [`telemetry/nightly-export.md`](./telemetry/nightly-export.md) — proceso nocturno de telemetría (DEV-53): script
   independiente de la API que exporta el día a CSV y lanza el pipeline en un subprocess, tabla `job_runs` (máquina de
   estados, candado atómico con índice único parcial, idempotencia por fecha), `cron`, logs, pruebas y limitaciones.

@@ -22,3 +22,9 @@ This folder contains **processed/intermediate data** and/or artifacts produced b
   [`scripts/train_sales_forecast.py`](../../scripts/train_sales_forecast.py) and
   [`scripts/evaluate_sales_forecast.py`](../../scripts/evaluate_sales_forecast.py); see
   [`data/pipelines/sales_forecast/`](../pipelines/sales_forecast/README.md).
+
+## Generated contents (git-ignored)
+
+- `rfps/<ticket_id>/document.md` — a received RFP converted to Markdown by
+  [`data/pipelines/rfp_intake/`](../pipelines/rfp_intake/) (Milestone 9). Client document. If deleted, an unfinished analysis
+  creates it again from the PDF.
