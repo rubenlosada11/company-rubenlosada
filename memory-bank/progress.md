@@ -6,13 +6,14 @@
 
 ## Estado actual (resumen)
 
-- **Rama de trabajo:** `feature/agent-guardrails` (Hito 8, Parte 2); último trabajo fusionado, PR #45 (`main` @ `f32b8fd`).
+- **Rama de trabajo:** `feature/agent-guardrails-closeout` (cierre del Hito 8); último trabajo fusionado, PR #46 (`main` @
+  `1d7236f`).
 - **Hito 8, Parte 2 — Aseguramiento del agente: harness y guardrails** (SEC-114; BRIEFING
   [`CONTEXT-harnessing.es.md`](../CONTEXT-harnessing.es.md)): el mismo agente clasifica cada mensaje antes de tocar la memoria,
   el router, el RAG o MCP. Contesta breve a una charla y vuelve a TrackFlow; rechaza el uso personal, los jailbreaks y la
   información protegida (pedidos, tarifas negociadas, ubicaciones, política de otro país). Los documentos y los datos de MCP se
   tratan como datos y toda respuesta pasa por un control de salida. Cada activación queda en el trace y en el log, sin el
-  mensaje. Sin dependencias, variables, migraciones ni permisos nuevos. Código en
+  mensaje. Sin dependencias, variables, migraciones ni permisos nuevos. **PR #46 fusionada** (`1d7236f`, 2027-01-02). Código en
   [`services/api/app/agent/guardrails/`](../services/api/app/agent/guardrails/); diseño, pruebas y limitaciones:
   [`docs/agent/agent-guardrails.md`](../docs/agent/agent-guardrails.md).
 - **Hito 8, Parte 1 — Memoria del agente de soporte** (MEM-092; BRIEFING [`CONTEXT-memory.es.md`](../CONTEXT-memory.es.md)):
@@ -1968,7 +1969,8 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
   un mensaje con palabras del negocio; se quitó ese atajo. El control de salida tomaba por una filtración que el modelo dijera a
   qué se dedica TrackFlow, y una regla de limpieza tardaba 7 segundos con un texto largo sin palabras. Corregidos, con su test.
 - **Sin cambios:** esquema y datos de Supabase, colección `trackflow_knowledge` (14 puntos), permisos MCP y contrato de la API.
-- **Pendiente:** revisar y fusionar la PR; después, registrar el hito en `docs/hitos.md` y en la portada del backoffice.
+- **Cierre (2027-01-02):** PR #46 fusionada (`1d7236f`); el contenido de `main` es idéntico al de la rama validada. Hito añadido a
+  `docs/hitos.md` y a la portada del backoffice, donde la clave de cada entrada pasa a ser el nombre: ya hay dos con el número 8.
 
 ## Trabajo pendiente
 
@@ -2121,5 +2123,5 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
     recurso, y despliegue (decisión de infraestructura).
 23. Hito 8, Parte 1 (memoria del agente): PR #44 fusionada (`84645fa`) y migración aplicada en Supabase. La
     interfaz del agente se deja para más adelante (decisión del desarrollador).
-24. Hito 8, Parte 2 (guardrails): revisar y fusionar la PR. Después, sin fecha: consulta de envíos con comprobación del titular,
+24. Hito 8, Parte 2 (guardrails): PR #46 fusionada (`1d7236f`). Pendiente, sin fecha: consulta de envíos con comprobación del titular,
     límite de intentos por usuario y avisos (`docs/agent/agent-guardrails.md` §9).
