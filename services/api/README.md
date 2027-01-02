@@ -590,8 +590,8 @@ worker de Celery (tarea `rfp.process_ticket`) con el grafo de [`data/pipelines/r
 - **Tablas:** cuatro, `rfp_*`, en `DATABASE_URL`. En SQLite se crean solas; en Supabase, aplica antes
   [`migrations/20270102120000_rfp_intake.sql`](./migrations/20270102120000_rfp_intake.sql). Sin ella, estas rutas responden 503 y
   el resto de la API funciona igual.
-- **Configuración:** la del RAG y la de Celery; ninguna variable nueva. La API y el worker comparten disco. En Docker, la subida
-  responde 503 hasta que `backend` pueda escribir en `data/raw/rfps/`.
+- **Configuración:** la del RAG y la de Celery; ninguna variable nueva. La API y el worker comparten disco. Con Docker,
+  las variables del RAG van en el `.env` de la raíz ([guía](../../docs/agentic-workflows/rfp-intake.md#docker)).
 - **Tests:** `uv run pytest tests/rfp`; con un PostgreSQL local y la migración, `RFP_TEST_DATABASE_URL`. Diseño, contrato del
   resultado y recuperación ante fallos: [`docs/agentic-workflows/rfp-intake.md`](../../docs/agentic-workflows/rfp-intake.md).
 

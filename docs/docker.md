@@ -113,7 +113,9 @@ Solo escuchan en `127.0.0.1`: no se exponen a tu red local. Para cambiarlos, edi
 **Tareas asíncronas (DEV-55).** El Compose de desarrollo incluye además `redis` (`redis:8.10.3-alpine`, `noeviction`,
 AOF en el volumen `redis-data`), `worker` (Celery, misma imagen que `backend`, monta `data/` para el pipeline) y
 `flower`. La API y el worker usan `REDIS_URL=redis://redis:6379/0`, fijado en `docker-compose.yml`. Flower no arranca
-sin `FLOWER_BASIC_AUTH` en `.env`. Producción (`docker-compose.prod.yml`) todavía no los tiene. Detalle, operación y
+sin `FLOWER_BASIC_AUTH` en `.env`. El análisis de RFP (Hito 9) usa este worker y las variables del RAG en `.env`; `backend`
+guarda los PDF en `data/raw/rfps/` ([guía](./agentic-workflows/rfp-intake.md#docker)). Producción
+(`docker-compose.prod.yml`) todavía no tiene Redis, worker ni Flower. Detalle, operación y
 pruebas: [`async-tasks.md`](./async-tasks.md).
 
 ## 7. Arquitectura Docker

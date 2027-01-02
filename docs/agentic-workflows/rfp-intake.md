@@ -18,9 +18,8 @@ Requisitos de negocio: [`CONTEXT-agentic-workflows.es.md`](../../CONTEXT-agentic
 | Grafo y agentes | [`data/pipelines/rfp_intake/`](../../data/pipelines/rfp_intake/) |
 | Migración | [`20270102120000_rfp_intake.sql`](../../services/api/migrations/20270102120000_rfp_intake.sql) |
 
-**Estado:** probado en local con los tres PDF de muestra, el modelo real, PostgreSQL 16 y Redis. Sin probar en Supabase, en
-Docker Compose ni en producción. Antes de usarlo ahí hacen falta dos cosas: la [migración](#migración) y un
-[cambio en Docker](#docker).
+**Estado:** probado con los tres PDF de muestra y el modelo real, en local, en [Docker Compose](#docker) y con las tablas en
+Supabase ([capturas](#capturas)). Sin probar en producción, donde el Compose no tiene Redis ni worker.
 
 ## 1. Arquitectura
 
@@ -144,8 +143,8 @@ El borrador, la evaluación y la aprobación del CONTEXT §2.3 no están: los a�
 añade: no toca ninguna tabla existente y se puede repetir. Activa RLS y quita los permisos públicos, así que la API REST de
 Supabase no ve los datos de los clientes.
 
-**Está sin aplicar en Supabase.** La aplica el desarrollador, desde el SQL Editor o con `psql`. Hasta entonces `/api/rfps`
-responde 503 y el resto de la API funciona igual. En SQLite las tablas se crean solas.
+**Aplicada en Supabase el 2027-01-02.** En otra base la aplica el desarrollador, desde el SQL Editor o con `psql`. Hasta entonces
+`/api/rfps` responde 503 y el resto de la API funciona igual. En SQLite las tablas se crean solas.
 
 ## 5. Endpoints
 
@@ -254,15 +253,23 @@ base de datos.
 
 ### Docker
 
-**Con el `docker-compose.yml` actual, la subida responde 503.** El contenedor `backend` monta `./data` en solo lectura y no puede
-guardar el PDF; el worker sí puede escribir. La propuesta, sin probar, es añadir un volumen a `backend`:
+`backend` guarda el PDF en `data/raw/rfps/`, la única carpeta de `data/` en la que puede escribir. El worker lo lee de ahí.
 
-```yaml
-      - ./data/raw/rfps:/app/data/raw/rfps
+Antes del primer uso, rellena en el `.env` de la raíz las mismas cuatro variables del RAG: `GEEKS_LLM_API_KEY`,
+`GEEKS_LLM_BASE_URL`, `RAG_EMBEDDING_MODEL` y `RAG_GENERATION_MODEL`. Docker no lee `services/api/.env`. Después, desde la raíz,
+con `--build` porque la imagen necesita las dependencias nuevas:
+
+```powershell
+docker compose up -d --build redis backend worker interfaces
 ```
 
-También hay que reconstruir la imagen por las dependencias nuevas; `services/requirements.txt` ya está regenerado. El Compose de
-producción no tiene Redis ni worker. Cambiar Docker requiere la aprobación del desarrollador, así que este hito no lo toca.
+La pantalla está en http://localhost:3001/rfps.
+
+- **Sin esas variables,** el ticket queda con el error «El modelo de IA no está configurado en el servidor». Al añadirlas, repite el
+  mismo comando y pulsa **Reintentar**.
+- **Sin `DATABASE_URL`,** los tickets se guardan en el SQLite de `services/api/db`, no en Supabase.
+- **No tengas a la vez** un worker de fuera de Docker conectado a este Redis: los dos se repartirían los análisis.
+- **Producción:** `docker-compose.prod.yml` no tiene Redis ni worker, así que allí la función no está disponible.
 
 ### Pruebas automáticas
 
@@ -374,7 +381,7 @@ Evidencia del 2027-01-02, en local. «Probado» incluye implementado.
 | La recepción funciona en el backoffice existente | Probado | Tres PDF subidos por el navegador a `/rfps`, uno de ellos arrastrándolo |
 | El PDF se guarda en `data/raw/` | Probado | `data/raw/rfps/<ticket_id>.pdf`; `test_the_upload_answers_at_once_and_saves_the_ticket_and_the_pdf` |
 | El ticket se persiste en PostgreSQL | Probado | PostgreSQL 16 local con la migración; `test_postgres.py` |
-| … en Supabase | Pendiente | Migración sin aplicar: la aplica el desarrollador |
+| … en Supabase | Probado | Migración aplicada y las tres muestras guardadas: [captura 06](#capturas) |
 | La subida responde rápidamente | Probado | 140–276 ms, sin esperar al análisis |
 | El procesamiento ocurre en background | Probado | Worker de Celery y Redis reales |
 | El PDF se convierte a Markdown antes de entrar al LLM | Probado | `convert` va siempre primero; un PDF sin texto no llega al modelo |
@@ -390,24 +397,22 @@ Evidencia del 2027-01-02, en local. «Probado» incluye implementado.
 | Los PDF de prueba superan los escenarios | Probado | [§9](#9-resultados-con-las-muestras) |
 | Las pruebas están ejecutadas y documentadas | Probado | [§14](#14-pruebas-ejecutadas) |
 | El proyecto conserva sus convenciones | Probado | Sin app, servicio ni cola nuevos; regresión completa en [§14](#14-pruebas-ejecutadas) |
-| Funciona con Docker Compose | Bloqueado | Necesita el [cambio en Docker](#docker), que requiere aprobación |
+| Funciona con Docker Compose | Probado | Las tres muestras, subidas por el navegador: [§14](#14-pruebas-ejecutadas) |
 | Funciona en producción | No verificado | El Compose de producción no tiene Redis ni worker |
 
 ## 14. Pruebas ejecutadas
 
 | Qué | Resultado |
 | --- | --- |
-| API completa (`services/api`) | 3023 pasan, 43 omitidos y ningún fallo. Los omitidos necesitan otros servicios |
+| API completa (`services/api`) | 3019 pasan, 47 omitidos y ningún fallo. Los omitidos necesitan otros servicios |
 | `tests/rfp` y serialización, con PostgreSQL 16 | 140 pasan, ninguno omitido |
-| Grafo y agentes de RFP (`tests/pipelines/test_rfp_*.py`) | 73 pasan |
+| Grafo y agentes de RFP (`tests/pipelines/test_rfp_*.py`) | 75 pasan |
 | Resto de `tests/pipelines` (RAG, agente, pipeline semanal y ventas) | 287 pasan |
 | Backoffice: `lint`, `typecheck` y Jest | Sin errores; 310 pasan |
 | Backoffice: compilación de producción | Correcta con `next build --webpack`. Con Turbopack no se ha probado: en este equipo no descarga las fuentes de Google, una limitación ya conocida |
 | `uv lock --check`, `GET /health` y las rutas del backoffice | Correctos |
 
-La API completa se ejecutó antes de dos ajustes finales en el synthesizer y en las instrucciones de los agentes. Las demás filas,
-después.
-
+Las pruebas de Python se repitieron después del último cambio. Las del backoffice son anteriores, y desde entonces no ha cambiado.
 
 **De extremo a extremo**, con Edge, la API, el worker, PostgreSQL y Redis reales:
 
@@ -419,6 +424,27 @@ después.
   conserva el reparto y los dos departamentos ya analizados.
 - Un fichero que no es un PDF se rechaza antes de enviarlo; un identificador inexistente o mal escrito muestra un mensaje claro.
 - Las tablas del inventario, la memoria y los traces del agente siguen vacías después de todo lo anterior.
+
+**En Docker Compose,** con la imagen reconstruida, el modelo real y SQLite, en un proyecto aparte:
+
+- Las tres muestras, subidas por el navegador: 202 en menos de 1 s y los resultados de la [§9](#9-resultados-con-las-muestras) a
+  los 32, 55 y 59 s. El primer análisis de un worker recién arrancado tardó 52 s.
+- El PDF guardado es idéntico al original, y `backend` no puede escribir en el resto de `data/`.
+- Sin las variables del modelo, el ticket falla con su mensaje. Al añadirlas, **Reintentar** lo termina.
+- Con el repositorio recién clonado, Docker crea `data/raw/rfps/` al arrancar.
+
+### Capturas
+
+Del desarrollador, en local y con Supabase, en [`docs/screenshots/rfp-intake/`](../screenshots/rfp-intake/).
+
+| Captura | Qué muestra |
+| --- | --- |
+| [01](../screenshots/rfp-intake/01-analizando.png) | Luna Cosmetics, a mitad del análisis |
+| [02](../screenshots/rfp-intake/02-listado.png) | Las tres solicitudes en el listado |
+| [03](../screenshots/rfp-intake/03-modaviva.png) | ModaViva: análisis completo |
+| [04](../screenshots/rfp-intake/04-luna-cosmetics.png) | Luna Cosmetics: análisis completo |
+| [05](../screenshots/rfp-intake/05-rapidship-descartado.png) | RapidShip: descartada, con las citas en las que se basa |
+| [06](../screenshots/rfp-intake/06-supabase.png) | Los tickets, los metadatos y los handoffs en Supabase |
 
 ## 15. Para las Partes 2 y 3
 
