@@ -7,6 +7,7 @@ export const NAV_ITEMS = [
   { label: "Telemetría técnica", href: "/#telemetria" },
   { label: "Desempeño semanal", href: "/reporting" },
   { label: "Base de conocimiento", href: "/conocimiento" },
+  { label: "Solicitudes de propuesta", href: "/rfps" },
   { label: "Proveedores", href: "/proveedores" },
   { label: "Análisis de incidencias", href: "/incidencias" },
   { label: "Incidencias", href: "/gestor-incidencias" },
