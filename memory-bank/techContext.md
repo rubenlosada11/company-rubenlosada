@@ -861,7 +861,8 @@ Rama `feature/rfp-intake` (2027-01-02). Diseño, contrato del handoff, pruebas y
 | Las tablas del PDF se leen con pdfplumber | MarkItDown separaba las columnas de la RFP formal de muestra |
 | Legibilidad solo en inglés y desde 100 palabras | Las escalas están calibradas para inglés |
 | `SelectorCsv` pasa a ser `SelectorFichero`, común a incidencias y RFP | Un solo componente para subir ficheros |
-| `docker-compose.yml` sin cambios | Área protegida. Hoy `backend` monta `data/` en solo lectura y la subida responde 503 en Docker |
+| En Docker, `backend` escribe solo en `data/raw/rfps/`; el resto de `data/` sigue en solo lectura | Tiene que guardar el PDF que lee el worker. Cambio de `docker-compose.yml` aprobado por el desarrollador |
+| Si el modelo devuelve una fecha o un presupuesto sin su cifra, el código pone la fecha validada o la cita | A veces respondía con el nombre del campo, y el resumen decía que no había fecha |
 
 ## Restricciones y cosas que el agente NO debe cambiar unilateralmente
 

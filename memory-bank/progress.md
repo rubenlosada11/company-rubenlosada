@@ -13,8 +13,8 @@
   preguntar. `POST /api/rfps` responde 202 y el worker de Celery ejecuta un grafo de LangGraph propio
   ([`data/pipelines/rfp_intake/`](../data/pipelines/rfp_intake/)): conversión a Markdown, clasificación, metadatos, reparto,
   departamentos en paralelo y síntesis. Todo queda en cuatro tablas de PostgreSQL, con un handoff versionado para la Parte 2.
-  Probado con los tres PDF de muestra, el modelo real y PostgreSQL local. **Pendiente:** revisión y fusión de la PR, aplicar
-  `20270102120000_rfp_intake.sql` en Supabase y decidir el cambio de Docker. Diseño, pruebas y limitaciones:
+  Probado con los tres PDF de muestra y el modelo real, en local, en Docker Compose y con las tablas en Supabase (migración
+  aplicada). **Pendiente:** revisión y fusión de la PR #49. Diseño, pruebas y limitaciones:
   [`docs/agentic-workflows/rfp-intake.md`](../docs/agentic-workflows/rfp-intake.md).
 - **Hito 8, Parte 2 — Aseguramiento del agente: harness y guardrails** (SEC-114; BRIEFING
   [`CONTEXT-harnessing.es.md`](../CONTEXT-harnessing.es.md)): el mismo agente clasifica cada mensaje antes de tocar la memoria,
@@ -2000,15 +2000,20 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
   suben ficheros.
 - **Dependencias nuevas de la API:** `markitdown[pdf]`, `pdfplumber` y `py-readability-metrics`. `services/requirements.txt`,
   regenerado. Ninguna variable de entorno nueva.
-- **Validaciones:** API completa 3023 pasan y 43 se omiten (antes de dos ajustes finales en los agentes; después, `tests/rfp` y
-  serialización 140 y `tests/pipelines/test_rfp_*.py` 73, con PostgreSQL 16); resto de `tests/pipelines`, 287; backoffice sin
+- **Validaciones:** API completa 3019 pasan y 47 se omiten; `tests/rfp` y serialización, con PostgreSQL 16, 140;
+  `tests/pipelines/test_rfp_*.py`, 75; resto de `tests/pipelines`, 287; backoffice sin
   errores de lint ni de tipos, Jest 310 y `next build --webpack` correcto.
 - **De extremo a extremo** (Edge, API, worker, PostgreSQL y Redis locales, modelo real): ModaViva → `warehouse` y `reverse`, EUR;
   Luna Cosmetics → `warehouse` y `lastmile`, USD; RapidShip → `descartado`. También sin modelo, sin Redis y con el worker detenido
   a mitad.
 - **Corregido al probar con el modelo real:** el resumen contaba dos veces un mismo volumen escrito de dos formas, y el modelo a
   veces no terminaba la respuesta (3 de 10 llamadas con un documento difícil; con el JSON en una línea, 1 de 20, y se reintenta).
-- **Sin verificar:** Supabase, Docker Compose y producción.
+- **Supabase:** el desarrollador aplicó la migración y subió las tres muestras (`docs/screenshots/rfp-intake/`).
+- **Docker Compose:** `backend` monta `data/raw/rfps/` con escritura (aprobado por el desarrollador). Las tres muestras, por el
+  navegador, con la imagen reconstruida: resultados esperados. Hacen falta las variables del RAG en el `.env` de la raíz.
+- **Corregido al probar en Docker:** una vez, el modelo respondió «Fecha límite de la propuesta» en vez de la fecha y el resumen
+  decía que no había fecha. Ahora el código pone la fecha validada o la cita.
+- **Sin verificar:** producción, donde el Compose no tiene Redis ni worker.
 
 ## Trabajo pendiente
 
@@ -2160,8 +2165,7 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
     interfaz del agente se deja para más adelante (decisión del desarrollador).
 24. Hito 8, Parte 2 (guardrails): PR #46 fusionada (`1d7236f`). Pendiente, sin fecha: consulta de envíos con comprobación del titular,
     límite de intentos por usuario y avisos (`docs/agent/agent-guardrails.md` §9).
-25. Hito 9, Parte 1 (RFPs): PR de `feature/rfp-intake` por revisar y fusionar. Después: aplicar
-    `20270102120000_rfp_intake.sql` en Supabase (hasta entonces `/api/rfps` responde 503); decidir si `backend` monta
-    `data/raw/rfps/` con escritura en `docker-compose.yml` (hoy la subida responde 503 en Docker) y reconstruir la imagen; y
-    actualizar `docs/hitos.md` y `uis/backoffice/lib/data/milestones.ts`. Siguiente: Parte 2, que parte del handoff
+25. Hito 9, Parte 1 (RFPs): PR #49 por revisar y fusionar. Para usarlo en Docker, copiar las cuatro variables del RAG al `.env` de
+    la raíz y reconstruir la imagen. Después de fusionar, actualizar `docs/hitos.md` y
+    `uis/backoffice/lib/data/milestones.ts`. Siguiente: Parte 2, que parte del handoff
     (`docs/agentic-workflows/rfp-intake.md` §7).
