@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, use, useState } from "react";
-import { SelectorCsv } from "@/components/incidencias/SelectorCsv";
+import { SelectorFichero } from "@/components/SelectorFichero";
 import { deferredModule } from "@/lib/deferredModule";
 import { ApiError, apiErrorMessage } from "@/lib/http";
 import { analizarCsv, descargarResultados } from "@/lib/incidencias";
@@ -97,7 +97,14 @@ export function AnalizadorIncidencias() {
   return (
     <div className="space-y-10">
       <form onSubmit={analizar} className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-6">
-        <SelectorCsv archivo={archivo} deshabilitado={cargando} onSeleccionar={seleccionar} />
+        <SelectorFichero
+          archivo={archivo}
+          tipos=".csv,text/csv"
+          titulo="Arrastra aquí el CSV de incidencias"
+          ayuda="o haz clic para seleccionarlo · UTF-8, separado por comas"
+          deshabilitado={cargando}
+          onSeleccionar={seleccionar}
+        />
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="submit"

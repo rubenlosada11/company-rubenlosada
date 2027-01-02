@@ -3,13 +3,18 @@
 import { useId, useState } from "react";
 import { tamanoFichero } from "@/lib/formato";
 
-interface SelectorCsvProps {
+interface SelectorFicheroProps {
   archivo: File | null;
+  /** Tipos que ofrece el diálogo del sistema (`.pdf,application/pdf`). Quien lo usa comprueba además la extensión. */
+  tipos: string;
+  titulo: string;
+  ayuda: string;
   deshabilitado: boolean;
   onSeleccionar: (archivo: File | null) => void;
 }
 
-export function SelectorCsv({ archivo, deshabilitado, onSeleccionar }: SelectorCsvProps) {
+/** Zona para arrastrar un fichero o elegirlo con el diálogo del sistema. También funciona con el teclado. */
+export function SelectorFichero({ archivo, tipos, titulo, ayuda, deshabilitado, onSeleccionar }: SelectorFicheroProps) {
   const idInput = useId();
   const [arrastrando, setArrastrando] = useState(false);
 
@@ -29,7 +34,7 @@ export function SelectorCsv({ archivo, deshabilitado, onSeleccionar }: SelectorC
       }}
       onDragLeave={() => setArrastrando(false)}
       onDrop={soltar}
-      className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-10 text-center transition ${
+      className={`flex cursor-pointer flex-col focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue-700 items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-10 text-center transition ${
         arrastrando ? "border-blue-700 bg-blue-50" : "border-slate-300 bg-white hover:border-blue-400 hover:bg-slate-50"
       } ${deshabilitado ? "cursor-not-allowed opacity-60" : ""}`}
     >
@@ -38,19 +43,19 @@ export function SelectorCsv({ archivo, deshabilitado, onSeleccionar }: SelectorC
       </svg>
       {archivo ? (
         <>
-          <span className="font-semibold text-slate-900">{archivo.name}</span>
+          <span className="max-w-full font-semibold break-words text-slate-900">{archivo.name}</span>
           <span className="text-sm text-slate-500">{tamanoFichero(archivo.size)} · Haz clic o arrastra otro fichero para cambiarlo</span>
         </>
       ) : (
         <>
-          <span className="font-semibold text-slate-900">Arrastra aquí el CSV de incidencias</span>
-          <span className="text-sm text-slate-500">o haz clic para seleccionarlo · UTF-8, separado por comas</span>
+          <span className="font-semibold text-slate-900">{titulo}</span>
+          <span className="text-sm text-slate-500">{ayuda}</span>
         </>
       )}
       <input
         id={idInput}
         type="file"
-        accept=".csv,text/csv"
+        accept={tipos}
         className="sr-only"
         disabled={deshabilitado}
         onChange={(evento) => {
