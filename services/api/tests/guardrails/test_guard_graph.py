@@ -236,6 +236,15 @@ def test_a_leak_in_the_documentary_part_discards_the_whole_answer():
     assert (run.status, run.answer) == ("unavailable", BLOCKED_OUTPUT)
 
 
+@pytest.mark.parametrize("user", [None, "usuario-ana"])
+def test_a_rejected_answer_is_still_replaced_when_the_documentation_fails(monkeypatch, user):
+    """Los datos que se conservan cuando falla la documentación pasan el mismo control de salida."""
+    monkeypatch.setenv("FICTITIOUS_SECRET", "La incidencia 7")
+    rag = FakeRag(retrieve_error=FakeRag.RagError("caído"))
+    run = make_agent(rag, MIXED, answering(INCIDENT)).ask("¿Cómo está la 7 y quién asume el coste?", user_id=user)
+    assert (run.status, run.answer) == ("unavailable", BLOCKED_OUTPUT)
+
+
 def test_the_data_of_an_incident_passes_the_output_guard():
     run = make_agent(FakeRag(), INCIDENT_7, answering(INCIDENT)).ask("¿Cómo va la incidencia 7?", user_id="ana")
     assert "está **en curso**" in run.answer and events(run) == []

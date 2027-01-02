@@ -1972,6 +1972,18 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
 - **Cierre (2027-01-02):** PR #46 fusionada (`1d7236f`); el contenido de `main` es idéntico al de la rama validada. Hito añadido a
   `docs/hitos.md` y a la portada del backoffice, donde la clave de cada entrada pasa a ser el nombre: ya hay dos con el número 8.
 
+### 2027-01-02 — Agente: no perder lo encontrado si falla la documentación (rama `fix/agent-keep-incident-data`)
+
+- **Fallo (desde la Parte 1 del Hito 8):** con usuario, es decir, siempre que se pregunta por la API, si Qdrant o el modelo de
+  generación fallaban en una pregunta mixta, `finalize_response` cambiaba toda la respuesta por un aviso genérico. Se perdían la
+  incidencia, el stock o los recuerdos aprobados que ya se habían encontrado, aunque `status` decía `partial`.
+- **Arreglo:** el aviso genérico solo se usa si no hay respuesta, la misma condición que ya aplicaba el grafo
+  (`services/api/app/agent/memory/nodes.py`). El control de salida sigue yendo antes: una respuesta bloqueada se sustituye igual.
+- **Por qué no se vio:** el test que lo cubría preguntaba sin usuario. Ahora se comprueba también con usuario y por HTTP.
+- **Verificado:** 8 de los 9 tests nuevos fallan sin el arreglo; el otro es el caso sin usuario, que ya iba bien. 2.956 tests de la
+  API y 43 omitidos, 222 de `tests/pipelines` y 2 omitidos, 196 de `scripts/tests` y el paquete de análisis, y 165 del servidor MCP.
+  `uv lock --check` y `/health`, correctos. No se ha provocado el fallo con Qdrant y el modelo reales.
+
 ## Trabajo pendiente
 
 **Manual del desarrollador (no se puede automatizar ni simular)**
@@ -2022,9 +2034,6 @@ después PR, merge y ficha en «Hitos — TrackFlow». El enunciado pide commits
 
 **Deuda técnica conocida**
 
-- **Agente (detectado en SEC-114, anterior a él):** con usuario, si en una pregunta mixta falla la parte documental, `finalize_response`
-  (`services/api/app/agent/memory/nodes.py`) sustituye toda la respuesta por un aviso y se pierden los datos de la incidencia ya
-  consultada. Sin usuario se conservan. No hay riesgo de seguridad; corregirlo en una rama propia.
 - Sin CI en el repo: los tests (pytest y, desde AUTH-088, Jest en `uis/backoffice`) y las validaciones dependen del
   flujo de `AGENTS.md` y de la skill. El website y el tracker siguen sin tests JS.
 - **Seguridad (detectado en AUTH-088, fuera de su alcance):** `next` 16.3.4 (website y backoffice) tiene 7 avisos de

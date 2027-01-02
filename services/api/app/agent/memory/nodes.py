@@ -288,7 +288,10 @@ def make_self_evaluate(memory: AgentMemory, documentary_part: Callable[[Any], st
 def finalize_response(state: dict[str, Any]) -> dict[str, Any]:
     """Une lo que ha pasado con la propuesta anterior, la respuesta y, al final, la pregunta que pide autorización."""
     turn = state["memory"]
-    response = messages.REST_UNAVAILABLE if state.get("error") else state.get("response")
+    response = state.get("response")
+    if state.get("error") and not response:
+        # Con respuesta, `compose_response` ya ha dicho qué ha fallado y ha conservado lo demás.
+        response = messages.REST_UNAVAILABLE
     proposal = messages.ask(turn["proposal"]) if turn["proposal"] else None
     parts = [turn["notice"], response, turn["note"], proposal]
     return {"response": "\n\n".join(part for part in parts if part)}

@@ -7,7 +7,7 @@ import uuid
 
 import httpx
 import pytest
-from app.agent import trace_store
+from app.agent import answers, trace_store
 from app.agent.memory import messages, sql_store
 from app.agent.memory.models import AuditEvent, DecisionKind
 from app.agent.memory.sql_store import SqlMemoryStore
@@ -23,6 +23,16 @@ from tests.test_agent import DOCUMENTATION, QUESTION, FakeRag, plan
 from tests.test_agent_tools import INCIDENT
 
 ANA, LUIS = "usuario-ana", "usuario-luis"
+PRODUCT = {
+    "id": 2,
+    "name": "Camiseta Ficticia",
+    "sku": "FIC-002",
+    "client_name": "Marca Ficticia",
+    "category": "fashion",
+    "warehouse": "ZGZ",
+    "current_stock": 7,
+    "stock_by_warehouse": {"LA": 0, "ZGZ": 7},
+}
 NOTHING_ASKED = plan()
 ABOUT_SEUR = "¿Puedo usar SEUR para la zona rural de Zaragoza?"
 MIXED = "Sí, recuérdalo. Además, ¿cómo está la incidencia 7?"
@@ -407,6 +417,45 @@ def test_if_the_store_goes_down_while_approving_it_does_not_say_it_is_saved(buil
 def test_the_sources_still_fail_as_before(build):
     run = Chat(build(mcp=broken(httpx.ConnectError))).say("¿cómo está la incidencia 7?")
     assert run.status == "unavailable" and run.memory["available"]
+
+
+@pytest.mark.parametrize("failure", ["retrieve_error", "generate_error"])
+@pytest.mark.parametrize(
+    ("tool", "record", "data"),
+    [
+        ({"incidents": [{"incident_id": 7}]}, INCIDENT, "está **en curso**"),
+        ({"inventory": [{"product_id": 2}]}, PRODUCT, "7 unidades"),
+    ],
+)
+def test_what_was_found_is_not_lost_when_the_documentation_fails(build, failure, tool, record, data):
+    question = "¿Cómo está y qué dice la política?"
+    rag = FakeRag(**{failure: FakeRag.RagError("caído")})
+    agent = build(rag=rag, mcp=answering(record), routes={question: plan(documentation=True, query="¿?", **tool)})
+    run = Chat(agent).say(question)
+    assert data in run.answer and answers.DOCUMENTATION_UNAVAILABLE in run.answer
+    assert messages.REST_UNAVAILABLE not in run.answer and run.status == "partial"
+    assert run.answer == agent.ask(question).answer  # la misma que sin usuario
+
+
+def test_a_memory_is_not_lost_when_the_documentation_fails(build):
+    chat = Chat(build(rag=FakeRag(retrieve_error=FakeRag.RagError("caído"))))
+    chat.say(CORRECTION)
+    chat.say("Sí")
+    run = chat.say(ABOUT_SEUR)
+    assert RULE in run.answer and answers.DOCUMENTATION_UNAVAILABLE in run.answer
+    assert run.status == "partial"
+
+
+def test_the_confirmation_and_the_data_are_kept_when_the_documentation_fails(build, store):
+    both = plan(documentation=True, query="¿?", incidents=[{"incident_id": 7}])
+    rag = FakeRag(generate_error=FakeRag.RagError("caído"))
+    chat = Chat(build(rag=rag, routes={"¿cómo está la incidencia 7?": both}))
+    chat.say(CORRECTION)
+    run = chat.say(MIXED)
+    assert contents(store) == [RULE] and run.status == "partial"
+    parts = ("Guardado en tu memoria", "está **en curso**", answers.DOCUMENTATION_UNAVAILABLE)
+    positions = [run.answer.index(part) for part in parts]
+    assert positions == sorted(positions)
 
 
 # --- Trace -------------------------------------------------------------------------------------------------------------

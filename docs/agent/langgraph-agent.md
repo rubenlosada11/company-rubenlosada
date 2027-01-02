@@ -120,6 +120,7 @@ Los fallos de los gestores no son errores del grafo: la respuesta los explica (�
 | El router no decide (gateway caído o saturado, respuesta no válida) | `routing_failed` | 503 genérico |
 | Qdrant o embeddings caídos, solo documentación | `retrieval_failed`, fin sin generar | 503 genérico |
 | Modelo de generación caído, solo documentación | `generation_failed` | 503 genérico |
+| Qdrant, embeddings o generación caídos, con datos de los gestores o recuerdos | El mismo código, pero la respuesta conserva lo que se ha encontrado y avisa de que falta la documentación | 200, `partial` |
 | No se puede clasificar la respuesta a una propuesta de memoria | `decision_failed`; la propuesta sigue pendiente | 503 genérico |
 | Falta configuración | `not_configured` | 503 «no está configurado» |
 | Excepción no prevista (bug) | Se propaga; el trace guarda el nodo y el tipo | 500 genérico |
